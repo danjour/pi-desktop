@@ -47,7 +47,7 @@ async function unreadIds(tracker: SessionUnreadTracker): Promise<string[]> {
 
 test('turn end in a hidden session marks it unread', async () => {
   const { tracker, changes } = createHarness()
-  await tracker.setVisibleSession(PATH_B)
+  await tracker.setVisibleSessions([PATH_B])
   await tracker.handleActivityNotification(turnEnd(PATH_A))
   assert.deepEqual(await unreadIds(tracker), ['a'])
   assert.equal(changes.length, 1)
@@ -55,7 +55,7 @@ test('turn end in a hidden session marks it unread', async () => {
 
 test('turn end in the visible focused session does not mark it', async () => {
   const { tracker, changes } = createHarness()
-  await tracker.setVisibleSession(PATH_A)
+  await tracker.setVisibleSessions([PATH_A])
   await tracker.handleActivityNotification(turnEnd(PATH_A))
   assert.deepEqual(await tracker.getAll(), {})
   assert.equal(changes.length, 0)
@@ -63,7 +63,7 @@ test('turn end in the visible focused session does not mark it', async () => {
 
 test('turn end in the visible session while unfocused marks it unread', async () => {
   const { tracker, setFocused } = createHarness()
-  await tracker.setVisibleSession(PATH_A)
+  await tracker.setVisibleSessions([PATH_A])
   setFocused(false)
   await tracker.handleActivityNotification(turnEnd(PATH_A, 'failed'))
   assert.deepEqual(await unreadIds(tracker), ['a'])
@@ -86,7 +86,7 @@ test('a second turn end does not broadcast again', async () => {
 test('showing the session while focused clears it', async () => {
   const { tracker, changes } = createHarness()
   await tracker.handleActivityNotification(turnEnd(PATH_A))
-  await tracker.setVisibleSession(PATH_A)
+  await tracker.setVisibleSessions([PATH_A])
   assert.deepEqual(await tracker.getAll(), {})
   assert.deepEqual(changes.at(-1), {})
 })
@@ -95,7 +95,7 @@ test('showing the session while unfocused keeps it', async () => {
   const { tracker, setFocused } = createHarness()
   await tracker.handleActivityNotification(turnEnd(PATH_A))
   setFocused(false)
-  await tracker.setVisibleSession(PATH_A)
+  await tracker.setVisibleSessions([PATH_A])
   assert.deepEqual(await unreadIds(tracker), ['a'])
 })
 
@@ -104,15 +104,33 @@ test('focus clears the visible session only', async () => {
   await tracker.handleActivityNotification(turnEnd(PATH_A))
   await tracker.handleActivityNotification(turnEnd(PATH_B))
   setFocused(false)
-  await tracker.setVisibleSession(PATH_A)
+  await tracker.setVisibleSessions([PATH_A])
   setFocused(true)
   await tracker.handleMainWindowFocus()
   assert.deepEqual(await unreadIds(tracker), ['b'])
 })
 
-test('setVisibleSession(null) means nothing is on screen', async () => {
+test('both visible panes clear on focus, and removing one makes only that session unread', async () => {
+  const { tracker, setFocused } = createHarness()
+  await tracker.setVisibleSessions([PATH_A, PATH_B])
+  await tracker.handleActivityNotification(turnEnd(PATH_B))
+  assert.deepEqual(await unreadIds(tracker), [])
+  setFocused(false)
+  await tracker.handleActivityNotification(turnEnd(PATH_A))
+  await tracker.handleActivityNotification(turnEnd(PATH_B, 'failed'))
+  assert.deepEqual(await unreadIds(tracker), ['a', 'b'])
+  setFocused(true)
+  await tracker.handleMainWindowFocus()
+  assert.deepEqual(await unreadIds(tracker), [])
+  await tracker.setVisibleSessions([PATH_A])
+  await tracker.handleActivityNotification(turnEnd(PATH_A))
+  await tracker.handleActivityNotification(turnEnd(PATH_B))
+  assert.deepEqual(await unreadIds(tracker), ['b'])
+})
+
+test('an empty list means nothing is on screen', async () => {
   const { tracker } = createHarness()
-  await tracker.setVisibleSession(null)
+  await tracker.setVisibleSessions([])
   await tracker.handleActivityNotification(turnEnd(PATH_A))
   assert.deepEqual(await unreadIds(tracker), ['a'])
 })

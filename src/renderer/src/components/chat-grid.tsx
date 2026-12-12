@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { isRuntimeBusy, promptResultRefusal, type PiRpcEvent, type SessionRuntimeInfo } from '../../../shared/ipc-contracts'
 import { pathsEqual } from '../../../shared/path-compare'
 import { EMPTY_COMPOSER_DRAFT, useAppStore } from '../store'
-import { useChatVisible } from '../hooks'
+import { useChatVisible, visibleSessionPath } from '../hooks'
 import { chatEventNotice } from '../chat-session-state'
 import { emptyTranscript, layoutFor, paneEvent, paneSnapshot, type PaneLayout } from '../parallel-chat'
 import { groupToolMessages, prepareChatMessages } from '../message-grouping'
@@ -76,6 +76,17 @@ export function ChatGrid({ grid }: { grid: ChatGridControls }): React.JSX.Elemen
   const [watchError, setWatchError] = useState('')
   const [watchAttempt, setWatchAttempt] = useState(0)
   const ids = grid.ids
+  const shown = useAppStore(useShallow((s) => {
+    if (!visible) return []
+    const paths = [visibleSessionPath(s), ...ids.map((id) => s.sessionRuntimes[id]?.sessionPath)]
+    return paths.filter((path): path is string => Boolean(path))
+  }))
+  useEffect(() => {
+    void window.piDesktop.session.setVisible(shown).catch(() => {})
+  }, [shown])
+  useEffect(() => () => {
+    void window.piDesktop.session.setVisible([]).catch(() => {})
+  }, [])
   const watching = useRef(false)
   useLayoutEffect(() => {
     if (!ids.length && !watching.current) return

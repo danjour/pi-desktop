@@ -7,7 +7,7 @@ import type { WorkspaceActivityNotification } from './workspace-activity'
  * Unread sessions: a session is unread when an agent turn in it ended
  * (completed, failed or stopped) while it was not on screen. On screen means
  * the main view shows it AND the main window has focus. The renderer reports
- * the shown session; main knows the focus.
+ * the shown sessions; main knows the focus.
  *
  * The state lives here, in memory and in this file of the GUI data dir, so it
  * survives a restart: { "<sessionId>": <markedAtEpochMs> }.
@@ -27,7 +27,7 @@ export interface SessionUnreadTracker {
   handleActivityNotification(notification: WorkspaceActivityNotification): Promise<void>
   /** A runtime snapshot: a turn end waiting for this runtime's file is marked once the file is known. */
   handleRuntimeSession(runtime: Pick<SessionRuntimeInfo, 'runtimeId' | 'sessionPath' | 'closed'>): Promise<void>
-  setVisibleSession(sessionPath: string | null): Promise<void>
+  setVisibleSessions(sessionPaths: readonly string[]): Promise<void>
   handleMainWindowFocus(): Promise<void>
   forget(sessionId: string): Promise<void>
   getAll(): Promise<SessionTimestampMap>
@@ -35,13 +35,13 @@ export interface SessionUnreadTracker {
 
 export function createSessionUnreadTracker(deps: SessionUnreadDeps): SessionUnreadTracker {
   const { store } = deps
-  let visibleSessionId: string | null = null
+  let visibleSessionIds = new Set<string>()
   // Runtimes whose turn ended before they reported their session file: a new
   // OMP session reports its file later than its first turn's end.
   const turnEndsAwaitingFile = new Set<string>()
 
   const isOnScreen = (sessionId: string): boolean =>
-    sessionId === visibleSessionId && deps.isMainWindowFocused()
+    visibleSessionIds.has(sessionId) && deps.isMainWindowFocused()
 
   const announce = async (changed: boolean): Promise<void> => {
     if (changed) deps.onChange(await store.getAll())
@@ -54,9 +54,11 @@ export function createSessionUnreadTracker(deps: SessionUnreadDeps): SessionUnre
   }
 
   const clearVisibleIfOnScreen = async (): Promise<void> => {
-    if (visibleSessionId !== null && isOnScreen(visibleSessionId)) {
-      await announce(await store.remove(visibleSessionId))
+    let changed = false
+    for (const id of visibleSessionIds) {
+      if (isOnScreen(id) && await store.remove(id)) changed = true
     }
+    await announce(changed)
   }
 
   return {
@@ -75,8 +77,8 @@ export function createSessionUnreadTracker(deps: SessionUnreadDeps): SessionUnre
       await markUnlessOnScreen(runtime.sessionPath)
     },
 
-    async setVisibleSession(sessionPath) {
-      visibleSessionId = sessionPath === null ? null : sessionIdFromPath(sessionPath)
+    async setVisibleSessions(sessionPaths) {
+      visibleSessionIds = new Set(sessionPaths.map((path) => sessionIdFromPath(path)))
       await clearVisibleIfOnScreen()
     },
 

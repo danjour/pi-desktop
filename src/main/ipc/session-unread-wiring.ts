@@ -32,12 +32,12 @@ export function wireSessionUnread(ctx: IpcContext, windowControls: WindowControl
 
   ipcMain.handle(IPC_CHANNELS.SESSION_LIST_UNREAD, async () => unreadSessions.getAll())
 
-  ipcMain.handle(IPC_CHANNELS.SESSION_SET_VISIBLE, async (event, sessionPath: unknown): Promise<void> => {
+  ipcMain.handle(IPC_CHANNELS.SESSION_SET_VISIBLE, async (event, sessionPaths: unknown): Promise<void> => {
     ctx.assertMainSender(event)
-    const isSessionFile = isString(sessionPath) && sessionPath.endsWith(JSONL_EXTENSION) && isWithinSessionRoots(sessionPath)
-    if (sessionPath !== null && !isSessionFile) {
-      throw new Error('sessionPath must be a session file or null')
+    if (!Array.isArray(sessionPaths) || !sessionPaths.every((path) =>
+      isString(path) && path.endsWith(JSONL_EXTENSION) && isWithinSessionRoots(path))) {
+      throw new Error('Expected an array of session files')
     }
-    await unreadSessions.setVisibleSession(sessionPath)
+    await unreadSessions.setVisibleSessions(sessionPaths)
   })
 }

@@ -182,8 +182,8 @@ interface PiDesktopAPI {
     unpin(sessionId: string): Promise<PinnedSessionsMap>
     listPinned(): Promise<PinnedSessionsMap>
     listUnread(): Promise<UnreadSessionsMap>
-    /** The session file the main view shows, or null when it shows none. */
-    setVisible(sessionPath: string | null): Promise<void>
+    /** All session files shown in the main view; empty when chat is hidden. */
+    setVisible(sessionPaths: string[]): Promise<void>
     getLineage(): Promise<SessionLineageRecord[]>
     compact(customInstructions?: string): Promise<unknown>
   }
@@ -601,7 +601,7 @@ const api: PiDesktopAPI = {
     unpin: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_UNPIN, sessionId),
     listPinned: () => ipcRenderer.invoke(IPC_CHANNELS.SESSION_LIST_PINNED),
     listUnread: () => ipcRenderer.invoke(IPC_CHANNELS.SESSION_LIST_UNREAD),
-    setVisible: (sessionPath) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_SET_VISIBLE, sessionPath),
+    setVisible: (sessionPaths) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_SET_VISIBLE, sessionPaths),
   },
 
   model: {
