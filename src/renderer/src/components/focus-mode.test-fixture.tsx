@@ -7,6 +7,7 @@ import { useAppStore } from '../store'
 import { StatusBar } from './status-bar'
 import { FocusModeControls } from './focus-mode-controls'
 import { WorkspaceTabs } from './workspace-tabs'
+import { Sidebar } from './sidebar'
 import type { ChromiumProbeResult } from './chromium-probe.test-helper'
 
 function check(condition: unknown, message: string): asserts condition {
@@ -15,7 +16,11 @@ function check(condition: unknown, message: string): asserts condition {
 
 export async function run(): Promise<ChromiumProbeResult[]> {
   await i18n.changeLanguage('en')
-  Object.defineProperty(window, 'piDesktop', { value: { system: { platform: 'win32' } } })
+  let folderPicks = 0
+  Object.defineProperty(window, 'piDesktop', { value: { system: {
+    platform: 'win32',
+    openDialog: async () => { folderPicks++; return null },
+  } } })
   useAppStore.setState({ currentView: 'chat' })
   document.addEventListener('keydown', handleAppShortcut, true)
   const host = document.getElementById('root')!
@@ -36,6 +41,11 @@ export async function run(): Promise<ChromiumProbeResult[]> {
         <StatusBar />
       </I18nextProvider>
     ))
+    const openProject = () => button(i18n.t('sidebar.openProjectFolder.ariaLabel'))
+    check(openProject(), 'Open project must be available on the project row')
+    flushSync(() => openProject()!.click())
+    await Promise.resolve()
+    check(folderPicks === 1 && useAppStore.getState().currentView === 'chat', 'Cancel keeps the current chat open')
     const trigger = host.querySelector<HTMLButtonElement>('button[aria-expanded]')
     check(trigger && projects(), 'The layout controls and projects must be available before entering focus')
     flushSync(() => trigger.click())
@@ -51,6 +61,7 @@ export async function run(): Promise<ChromiumProbeResult[]> {
     const focusChord = { code: 'KeyB', ctrlKey: true, shiftKey: true }
     check(press('B', focusChord), 'The focus shortcut must claim the key')
     check(button(i18n.t('common.showSidebar')) && exit(), 'A visible exit button must remain after the sidebar and tabs disappear')
+    check(openProject(), 'A project can still be opened in focus mode')
     press('B', { ...focusChord, repeat: true })
     check(exit(), 'Holding the shortcut must not toggle twice')
     flushSync(() => exit()!.click())
@@ -91,6 +102,44 @@ export async function run(): Promise<ChromiumProbeResult[]> {
     }
     check(!sessions() && projects(), 'The project row must work without the session row')
     results.push({ name: 'each row can remain visible on its own across focus changes' })
+
+    const showSidebar = () => flushSync(() => root.render(<I18nextProvider i18n={i18n}><Sidebar /></I18nextProvider>))
+    showSidebar()
+    check(openProject(), 'The sidebar can open another project without the tab row')
+    const section = (title: string) => [...host.querySelectorAll<HTMLButtonElement>('aside section button[aria-expanded]')]
+      .find(item => item.title === title)
+    const recent = i18n.t('sidebar.recentSessions.headingWithProject', { project: project.name })
+    const tools = i18n.t('sidebar.tools.sectionLabel')
+    const packages = i18n.t('sidebar.tools.packages')
+    const empty = i18n.t('sidebar.recentSessions.emptyInProject')
+    check(host.textContent?.includes(empty) && host.textContent.includes(packages), 'Both sections start open')
+    flushSync(() => section(recent)!.click())
+    check(!host.textContent?.includes(empty) && host.textContent?.includes(packages), 'Only Recent should collapse')
+    flushSync(() => section(tools)!.click())
+    flushSync(() => root.render(null))
+    showSidebar()
+    check(!host.textContent?.includes(packages) && !host.textContent?.includes(empty), 'Both choices survive remount')
+    flushSync(() => section(recent)!.click())
+    check(host.textContent?.includes(empty) && !host.textContent.includes(packages), 'Tools stays closed when Recent opens')
+    flushSync(() => section(tools)!.click())
+    check(host.textContent?.includes(packages), 'Tools can be restored')
+    results.push({ name: 'Recent and Tools collapse independently and survive sidebar remounts' })
+    const workspace = i18n.t('sidebar.nav.workspaceSection')
+    const activity = `${i18n.t('sidebar.nav.activitySection')} · ${project.name}`
+    const shows = (title: string, text: string) => section(title)?.closest('section')?.textContent?.includes(text)
+    const chat = i18n.t('sidebar.nav.chat')
+    const timeline = i18n.t('sidebar.nav.timeline')
+    flushSync(() => section(workspace)!.click())
+    check(!shows(workspace, chat) && shows(activity, timeline), 'Workspace must collapse independently')
+    flushSync(() => section(activity)!.click())
+    flushSync(() => root.render(null))
+    showSidebar()
+    check(section(activity)?.ariaExpanded === 'false' && section(workspace)?.ariaExpanded === 'false', 'Both navigation groups stay collapsed')
+    flushSync(() => section(workspace)!.click())
+    check(shows(workspace, chat) && !shows(activity, timeline), 'Activity should remain collapsed')
+    flushSync(() => section(activity)!.click())
+    check(host.textContent?.includes(timeline), 'Activity can be restored')
+    results.push({ name: 'Workspace and Activity restore independently after remount' })
     return results
   } finally {
     document.removeEventListener('keydown', handleAppShortcut, true)

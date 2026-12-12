@@ -30,6 +30,14 @@ async function openRemoteWindow(target: SshTarget, preload: string, renderer: st
   win.setMenu(null)
   win.on('page-title-updated', event => event.preventDefault())
   const contents = win.webContents
+  // SSH windows have no native menu. Keep the same project shortcuts as the local window.
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.isAutoRepeat || input.isComposing || input.alt) return
+    if (!(process.platform === 'darwin' ? input.meta : input.control)) return
+    if (input.code !== (input.shift ? 'KeyN' : 'KeyO')) return
+    event.preventDefault()
+    contents.send('menu:open-project')
+  })
   contents.on('will-navigate', event => event.preventDefault())
   contents.on('will-redirect', event => event.preventDefault())
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))

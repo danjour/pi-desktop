@@ -270,6 +270,10 @@ Launching again with the same folder brings that window to the front. Only one w
 
 Use the layout menu in the status bar to hide the sidebar, project tabs or session tabs independently. These choices survive a restart. **Focus mode** (`Ctrl/Cmd+Shift+B` by default) hides navigation temporarily. Use the same shortcut or the status bar to restore your layout without closing projects or stopping sessions.
 
+Choose **+ Open project** in the tab bar or sidebar to open another folder without leaving Chat. The button stays visible as project tabs scroll. When both navigation areas are hidden, use the **+** in the status bar. In an SSH window, enter a path on that server.
+
+Click **Workspace**, **Activity**, **Recent**, **Archived** or **Tools** to collapse that section to the bottom of the sidebar. Click again to restore it to its original position. Each section remembers its own state.
+
 You can change the app shortcuts in **Settings > Keyboard shortcuts**, or turn any of them off. `Mod` is `Cmd` on macOS and `Ctrl` elsewhere. A shortcut is `Cmd` or `Ctrl` with a letter, number, punctuation key, `Space`, or `F1`–`F12`. Your system may keep some of them for itself, such as `Cmd+Space` (Spotlight) on macOS or `Ctrl+Space` (input language switch) on some desktops; the app never sees those. The defaults:
 
 | Shortcut | What it does |
@@ -306,7 +310,7 @@ These shortcuts are fixed:
 | `Ctrl+P` (composer focused) | Cycle model |
 | `Ctrl/Cmd+F` | Find in conversation |
 | `Ctrl/Cmd+Shift+F` | Search workspace files |
-| `Ctrl/Cmd+Shift+N` | New workspace |
+| `Ctrl/Cmd+Shift+N` | Open another project |
 | `Ctrl/Cmd+O` | Open project |
 
 ## Build it yourself

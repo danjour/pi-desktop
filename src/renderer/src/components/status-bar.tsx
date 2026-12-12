@@ -10,6 +10,7 @@ import { agentEngineLabel } from '../../../shared/agent-engine-label'
 import { clsx } from 'clsx'
 import { ProjectBranchSelector } from './project-branch-selector'
 import { FocusModeControls } from './focus-mode-controls'
+import { OpenProjectButton } from './open-project-button'
 import { statusBarStatuses } from '../utils/extension-status-line'
 import {
   PanelLeft,
@@ -57,6 +58,7 @@ export function StatusBar(): React.JSX.Element {
   const pendingSteering = useAppStore((state) => state.pendingSteering)
   const pendingFollowUp = useAppStore((state) => state.pendingFollowUp)
   const sidebarOpen = useAppStore((state) => !state.focusMode && state.sidebarOpen)
+  const projectTabsVisible = useAppStore((state) => !state.focusMode && state.projectTabsVisible)
   const toggleSidebar = useAppStore((state) => state.toggleSidebar)
   const toggleTerminal = useAppStore((state) => state.toggleTerminal)
   const terminalOpen = useAppStore((state) => state.terminalOpen)
@@ -83,6 +85,7 @@ export function StatusBar(): React.JSX.Element {
   return (
     <div className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-app px-3 text-xs">
       <FocusModeControls />
+      {!sidebarOpen && !projectTabsVisible && <OpenProjectButton compact />}
       {!sidebarOpen && (
         <button
           type="button"

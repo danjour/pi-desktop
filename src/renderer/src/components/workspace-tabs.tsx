@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Boxes, CheckCircle2, FolderOpen, GitBranch, Loader2, MessageSquarePlus, PanelLeft, Pencil, Plus, Settings, X, XCircle } from 'lucide-react'
+import { AlertCircle, Boxes, CheckCircle2, FolderOpen, GitBranch, GitBranchPlus, Loader2, MessageSquarePlus, PanelLeft, Pencil, Settings, X, XCircle } from 'lucide-react'
+import { OpenProjectButton } from './open-project-button'
 import { clsx } from 'clsx'
 import { useAppStore } from '../store'
 import { useGlobalWorkflowOpen } from '../hooks'
@@ -61,8 +62,13 @@ function ProjectTabRow(): React.JSX.Element {
     [workspaces, projectTabOrder, hiddenProjectTabIds]
   )
 
+  const activeTab = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeWorkspace?.id, toolsActive])
+
   return (
-    <div className="flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-border bg-app px-2 pt-1">
+    <div className="flex h-10 shrink-0 items-end gap-1 border-b border-border bg-app px-2 pt-1">
       {!sidebarOpen && (
         <button
           type="button"
@@ -74,6 +80,7 @@ function ProjectTabRow(): React.JSX.Element {
           <PanelLeft size={15} />
         </button>
       )}
+      <div className="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto">
       {tabs.map((workspace) => {
         const active = workspace.id === activeWorkspace?.id && !toolsActive
         const activity = workspaceActivity[workspace.id]
@@ -87,6 +94,7 @@ function ProjectTabRow(): React.JSX.Element {
         return (
           <div
             key={workspace.id}
+            ref={active ? activeTab : null}
             draggable
             onDragStart={(event) => {
               event.dataTransfer.setData(PROJECT_TAB_DRAG_TYPE, workspace.id)
@@ -215,6 +223,10 @@ function ProjectTabRow(): React.JSX.Element {
         </div>
       )}
 
+      </div>
+      <div className="mb-1 flex min-w-0 max-w-[40%] items-center border-l border-border pl-1">
+        <OpenProjectButton />
+      </div>
       <button
         type="button"
         onClick={() => void createWorktreeTab()}
@@ -222,7 +234,7 @@ function ProjectTabRow(): React.JSX.Element {
         title={t('workspaceTabs.newIsolatedTabTitle')}
         aria-label={t('workspaceTabs.newIsolatedTabAriaLabel')}
       >
-        <Plus size={15} />
+        <GitBranchPlus size={15} />
       </button>
       <button
         type="button"
