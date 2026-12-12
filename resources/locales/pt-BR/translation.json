@@ -1144,6 +1144,13 @@
       "workspaces": "Espaços de trabalho"
     }
   },
+  "parallelChat": {
+    "add": "Mostrar lado a lado",
+    "attachments": "Abra no chat principal para enviar anexos",
+    "message": "Mensagem para {{title}}",
+    "new": "Nova conversa lado a lado",
+    "remove": "Remover da visualização dividida"
+  },
   "permissionMode": {
     "ask-commands": {
       "description": "{{agent}} pedirá permissão antes de executar comandos do shell.",

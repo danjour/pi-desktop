@@ -47,6 +47,10 @@ export const IPC_CHANNELS = {
   SESSION_RESUME_TARGET: 'session:resume-target',
   SESSION_GET_STATE: 'session:get-state',
   SESSION_GET_MESSAGES: 'session:get-messages',
+  SESSION_PANE_MESSAGES: 'session:pane-messages',
+  SESSION_PANE_PROMPT: 'session:pane-prompt',
+  SESSION_PANE_ABORT: 'session:pane-abort',
+  SESSION_WATCH_PANES: 'session:watch-panes',
   SESSION_GET_STATS: 'session:get-stats',
   SESSION_SET_NAME: 'session:set-name',
   SESSION_EXPORT_HTML: 'session:export-html',
@@ -245,6 +249,7 @@ export const IPC_CHANNELS = {
   EVENT_WORKSPACE_ACTIVITY: 'event:workspace-activity',
   EVENT_KEEP_AWAKE_STATUS: 'event:keep-awake-status',
   EVENT_SESSION_RUNTIME: 'event:session-runtime',
+  EVENT_SESSION_PANE: 'event:session-pane',
   EVENT_UNREAD_SESSIONS: 'event:unread-sessions',
   /** A model/thinking switch changed a runtime's engine state; views bound to it refresh. */
   EVENT_RUNTIME_STATE_CHANGED: 'event:runtime-state-changed',
@@ -661,6 +666,24 @@ export interface PiResponseEvent {
   success: boolean
   error?: string
   data?: unknown
+}
+
+/** A bounded get_messages result plus the in-progress assistant message, if any. */
+export interface SessionPaneMessagesResponse extends PiResponseEvent {
+  command: 'get_messages'
+  success: true
+  data: {
+    messages: unknown[]
+    streaming: StreamingTextSnapshot | null
+    truncatedFromStart?: boolean
+    totalMessageCount?: number
+  }
+}
+
+/** Separate from the active chat's event stream. Dialog ownership never moves to a pane. */
+export interface SessionPaneEvent {
+  runtimeId: string
+  event: PiRpcEvent
 }
 
 // Extension UI events

@@ -1359,6 +1359,7 @@ export class PiRpcManager extends EventEmitter {
     // below it could never settle on its own. No-op when already settled.
     this.abortStartup?.()
     this.activeBlockingUiRequests.clear()
+    this.streamingText.reset()
     for (const [, pending] of this.pendingResponses) {
       clearTimeout(pending.timer)
       pending.reject(new Error(t('errors.pi.processKilled')))

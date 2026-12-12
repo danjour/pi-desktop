@@ -724,6 +724,26 @@ export class WorkspaceManager {
     return this.sessionRuntimes.get(runtimeId)?.manager ?? null
   }
 
+  /**
+   * A live secondary view may send only on the binding already claimed by
+   * this runtime. A get_state during startup, fork or clone can report a new
+   * file before the owning operation has settled its claim. Never adopt it here.
+   */
+  ownsRuntimeSession(runtimeId: string, state: PiResponseEvent): boolean {
+    const entry = this.sessionRuntimes.get(runtimeId)
+    if (!entry) return false
+    const { sessionPath, sessionId } = entry.info
+    const reported = stateData(state)
+    if (sessionId && typeof reported?.sessionId === 'string' && reported.sessionId !== sessionId) return false
+    const file = reported?.sessionFile
+    if (file !== undefined && file !== sessionPath) {
+      if (!sessionPath || typeof file !== 'string' || !pathsEqual(sessionPath, file)) return false
+    }
+    if (!sessionPath) return true
+    const claim = this.claimedSessionByRuntime.get(runtimeId)
+    return !!claim && pathsEqual(claim, sessionPath) && this.runtimeOwningSessionPath(sessionPath) === entry
+  }
+
   /** Open a saved conversation without changing either main-window active pointer. */
   openSessionRuntime(workspaceId: string, sessionPath: string): SessionRuntimeInfo {
     if (!this.workspaces.some((workspace) => workspace.id === workspaceId)) {

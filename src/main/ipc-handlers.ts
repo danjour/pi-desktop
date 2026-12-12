@@ -6,6 +6,7 @@ import { createIpcContext } from './ipc/context'
 import { registerPiHandlers } from './ipc/pi-handlers'
 import { registerTerminalHandlers } from './ipc/terminal-handlers'
 import { registerSessionHandlers } from './ipc/session-handlers'
+import { registerSessionPaneHandlers } from './ipc/session-pane-handlers'
 import { registerModelHandlers } from './ipc/model-handlers'
 import { registerSettingsHandlers } from './ipc/settings'
 import { registerKeepAwakeHandlers } from './ipc/keep-awake-handlers'
@@ -70,6 +71,7 @@ export function registerIpcHandlers(
   registerPiHandlers(ctx)
   registerTerminalHandlers(ctx)
   registerSessionHandlers(ctx)
+  registerSessionPaneHandlers(ctx)
   wireSessionUnread(ctx, windowControls)
   registerModelHandlers(ctx)
   registerSettingsHandlers(ctx)

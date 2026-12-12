@@ -16,7 +16,7 @@ import { getQuickChatWindow, hideQuickChatWindow, setQuickChatFocusHandler, setQ
 import { getI18nEnvironment } from '../i18n'
 import { listUserThemes } from '../theme-store'
 import { engineForBoundSession, isWithinSessionRoots } from '../pi-paths'
-import { assertTrustedSender, isObject, isString } from './validation'
+import { assertTrustedSender, isObject, isString, MAX_SUBMISSION_TEXT_LENGTH } from './validation'
 import { createListSessions } from './session-handlers'
 import { loadAppSettings } from './settings'
 import { themesDir } from './theme-handlers'
@@ -42,7 +42,6 @@ interface ResolvedQueryTarget {
   manager: PiRpcManager | null
 }
 
-const MAX_SUBMISSION_TEXT_LENGTH = 1_000_000
 const MENU_SETTINGS_CHANNEL = 'menu:settings'
 
 interface Submission {

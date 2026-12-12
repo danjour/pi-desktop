@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { Columns2 } from 'lucide-react'
+import type { ChatGridControls } from './chat-grid'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Boxes, CheckCircle2, FolderOpen, GitBranch, Loader2, MessageSquarePlus, PanelLeft, Pencil, Plus, Settings, X, XCircle } from 'lucide-react'
 import { clsx } from 'clsx'
@@ -20,7 +22,7 @@ function tabLabel(workspace: Workspace): string {
   return workspace.name || workspace.path.split(/[\\/]/).filter(Boolean).pop() || workspace.path
 }
 
-export function WorkspaceTabs(): React.JSX.Element {
+export function WorkspaceTabs({ grid }: { grid: ChatGridControls }): React.JSX.Element {
   const { t } = useTranslation()
   const workspaces = useAppStore((state) => state.workspaces)
   const projectTabOrder = useAppStore((state) => state.projectTabOrder)
@@ -260,7 +262,9 @@ export function WorkspaceTabs(): React.JSX.Element {
           const name = liveName || session?.name?.trim() || runtime.sessionName || null
           const title = session
             ? getSessionTitle(name, session.sessionId, session.preview)
-            : name || t('workspaceTabs.newSessionFallback')
+            : name || (sessionTabs.length > 1 ? `${t('workspaceTabs.newSessionFallback')} · ${runtime.runtimeId.slice(-4)}` : t('workspaceTabs.newSessionFallback'))
+          const inGrid = grid.ids.includes(runtime.runtimeId)
+          const paneAction = inGrid ? t('parallelChat.remove') : t('parallelChat.add')
           if (renamingRuntimeId === runtime.runtimeId) {
             return (
               <div
@@ -326,18 +330,33 @@ export function WorkspaceTabs(): React.JSX.Element {
                 onDoubleClick={() => {
                   if (runtime.active) setRenamingRuntimeId(runtime.runtimeId)
                 }}
-                // The select button fills the whole tab; the close button sits on top of it.
-                className="flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-2 pr-6 text-left"
+                className="flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-2 pr-1 text-left"
                 title={runtime.active ? t('workspaceTabs.sessionTabTitleRenamable', { path: runtime.sessionPath ?? '' }) : runtime.sessionPath ?? undefined}
                 aria-current={active ? 'page' : undefined}
               >
                 <SessionRuntimeIndicator runtime={runtime} />
                 <span className="truncate">{title}</span>
               </button>
+              {!active && (
+                <button
+                  type="button"
+                  className={clsx('flex w-6 shrink-0 items-center justify-center rounded hover:bg-highlight-strong hover:text-primary', inGrid ? 'text-accent-fg' : 'text-muted')}
+                  title={paneAction}
+                  aria-label={`${paneAction}: ${title}`}
+                  aria-pressed={inGrid}
+                  onClick={() => {
+                    setWorkflowPanelOpen(false)
+                    setCurrentView('chat')
+                    grid.toggle(runtime.runtimeId)
+                  }}
+                >
+                  <Columns2 size={13} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void closeSessionTab(runtime.runtimeId)}
-                className="absolute right-1 top-1/2 shrink-0 -translate-y-1/2 rounded p-0.5 text-faint opacity-0 transition-all hover:bg-highlight-strong hover:text-primary group-hover:opacity-100"
+                className="flex w-5 shrink-0 items-center justify-center rounded text-faint opacity-0 transition-opacity hover:bg-highlight-strong hover:text-primary group-hover:opacity-100 focus-visible:opacity-100"
                 title={t('workspaceTabs.closeSessionTab')}
                 aria-label={t('workspaceTabs.closeSessionTab')}
               >
@@ -361,6 +380,22 @@ export function WorkspaceTabs(): React.JSX.Element {
         >
           <MessageSquarePlus size={13} />
         </button>
+        {activeSessionRuntimeId && (
+          <button
+            type="button"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-highlight hover:text-primary disabled:opacity-40"
+            disabled={grid.splitting || sessionLoading}
+            title={t('parallelChat.new')}
+            aria-label={t('parallelChat.new')}
+            onClick={() => {
+              setWorkflowPanelOpen(false)
+              setCurrentView('chat')
+              void grid.split()
+            }}
+          >
+            <Columns2 size={14} />
+          </button>
+        )}
       </div>
     )}
     {ContextMenuComponent}

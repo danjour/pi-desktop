@@ -1108,6 +1108,13 @@
       "workspaces": "工作区"
     }
   },
+  "parallelChat": {
+    "add": "并排显示",
+    "attachments": "在主聊天中打开以发送附件",
+    "message": "向 {{title}} 发送消息",
+    "new": "新建并排对话",
+    "remove": "移出分屏视图"
+  },
   "permissionMode": {
     "ask-commands": {
       "description": "{{agent}} 在运行 shell 命令前会先询问。",

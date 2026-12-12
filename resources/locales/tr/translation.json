@@ -1126,6 +1126,13 @@
       "workspaces": "Çalışma alanları"
     }
   },
+  "parallelChat": {
+    "add": "Yan yana göster",
+    "attachments": "Ek göndermek için ana sohbette açın",
+    "message": "{{title}} sohbetine mesaj yaz",
+    "new": "Yan yana yeni sohbet",
+    "remove": "Bölünmüş görünümden kaldır"
+  },
   "permissionMode": {
     "ask-commands": {
       "description": "{{agent}} kabuk komutlarını çalıştırmadan önce sorar.",

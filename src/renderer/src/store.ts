@@ -536,11 +536,9 @@ interface AppState {
   taskLauncherOpen: boolean
   /** The linked task dialog on screen, or null when it is closed. */
   linkedTaskDialog: LinkedTaskDialogView | null
-  // Unsent composer text and attachments per workspace id ('' when no
-  // workspace is open), so switching projects never carries one project's
-  // draft into another.
+  // A live session owns its draft. Before binding, use the workspace id ('' without a project).
   composerDrafts: Record<string, ComposerDraft>
-  saveComposerDraft: (workspaceId: string, draft: ComposerDraft) => void
+  saveComposerDraft: (ownerId: string, draft: ComposerDraft) => void
   /**
    * Messages sent while the agent was busy, per chat (session runtime id, see
    * send-queue.ts). A chat's queue shows and goes out only in that chat.
@@ -1070,6 +1068,7 @@ function forgetChats(set: ZustandSet, get: StoreGet, chatIds: readonly string[])
   const run = get().councilRun
   const droppedRun = run && chatIds.includes(run.owner.chatId) ? run : null
   set((state) => ({
+    composerDrafts: withoutChats(state.composerDrafts, chatIds),
     sendQueues: withoutChats(state.sendQueues, chatIds),
     heldSendQueues: withoutChats(state.heldSendQueues, chatIds),
     ...(droppedRun ? { councilRun: null } : {}),
@@ -1640,14 +1639,13 @@ export const useAppStore = create<AppState & AppActions>((set, get) => ({
   taskLauncherOpen: false,
   linkedTaskDialog: null,
   composerDrafts: {},
-  saveComposerDraft: (workspaceId, draft) => set((state) => {
-    // The composer saves on unmount and on workspace change, which also fires
-    // after its workspace was removed; a removed workspace keeps no draft.
-    const isRemovedWorkspace = workspaceId !== '' && !state.workspaces.some((w) => w.id === workspaceId)
+  saveComposerDraft: (ownerId, draft) => set((state) => {
+    const workspaceId = state.sessionRuntimes[ownerId]?.workspaceId ?? ownerId
+    const removed = workspaceId !== '' && !state.workspaces.some((w) => w.id === workspaceId)
     const composerDrafts = { ...state.composerDrafts }
     const hasContent = draft.text !== '' || draft.attachments.length > 0
-    if (hasContent && !isRemovedWorkspace) composerDrafts[workspaceId] = draft
-    else delete composerDrafts[workspaceId]
+    if (hasContent && !removed) composerDrafts[ownerId] = draft
+    else delete composerDrafts[ownerId]
     return { composerDrafts }
   }),
   sendQueues: {},

@@ -32,13 +32,15 @@ export function MainChatProvider({ children }: { children: ReactNode }): React.J
   const { builtins, allCommands } = useCommandCatalog()
   const owner = useMemo(() => {
     const workspaceId = state.workspaceId
+    const runtimeId = state.runtimeId
+    const ownerId = runtimeId ?? workspaceId
     return {
-      readDraft: () => useAppStore.getState().composerDrafts[workspaceId] ?? EMPTY_COMPOSER_DRAFT,
+      readDraft: () => useAppStore.getState().composerDrafts[ownerId] ?? EMPTY_COMPOSER_DRAFT,
       saveDraft: (draft: ComposerDraft) =>
-        useAppStore.getState().saveComposerDraft(workspaceId, draft),
+        useAppStore.getState().saveComposerDraft(ownerId, draft),
       submit: async (text: string, attachments: ComposerAttachment[], intent: 'send' | 'send-now'): Promise<boolean> => {
         const current = useAppStore.getState()
-        if ((current.activeWorkspace?.id ?? '') !== workspaceId) return false
+        if ((current.activeWorkspace?.id ?? '') !== workspaceId || current.activeSessionRuntimeId !== runtimeId) return false
         // A queued message belongs to the chat it was typed in. Without a
         // chat bound yet there is nothing to queue on, so it goes out now.
         const chatId = current.activeSessionRuntimeId
@@ -58,7 +60,7 @@ export function MainChatProvider({ children }: { children: ReactNode }): React.J
         return batch ?? { attachments: [], errors: [] }
       },
     }
-  }, [state.workspaceId])
+  }, [state.workspaceId, state.runtimeId])
   const bindings = useMemo<ChatSessionBindings>(() => {
     const settings = { ...DEFAULT_SETTINGS, ...state.settings, ...state.settingsDraft }
     const actions = useAppStore.getState()
@@ -91,7 +93,7 @@ export function MainChatProvider({ children }: { children: ReactNode }): React.J
         dismissNotify: actions.dismissExtensionNotify,
       },
       composer: {
-        scopeKey: state.workspaceId, active: state.visible, loading: state.loading,
+        scopeKey: state.runtimeId ?? state.workspaceId, active: state.visible, loading: state.loading,
         streaming: state.streaming, sending: false, focusRequested: state.focusRequested,
         requestFocus: () => useAppStore.setState({ composerFocusRequested: true }),
         clearFocusRequest: () => useAppStore.setState({ composerFocusRequested: false }),

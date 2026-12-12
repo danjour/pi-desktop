@@ -1,6 +1,6 @@
 import { useTranslation, Trans } from 'react-i18next'
 import { Sidebar } from './components/sidebar'
-import { ChatPanel } from './components/chat-panel'
+import { ChatGrid, useChatGrid } from './components/chat-grid'
 import { StatusBar } from './components/status-bar'
 import { SettingsPanel } from './components/settings-panel'
 import { SessionPanel } from './components/session-panel'
@@ -39,6 +39,7 @@ export function App(): React.JSX.Element {
   useMenuActions()
   useInitialize()
   const { isDraggingFolder } = useFolderDrop()
+  const grid = useChatGrid()
 
   const currentView = useAppStore((state) => state.currentView)
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
@@ -167,7 +168,7 @@ export function App(): React.JSX.Element {
         {sidebarOpen && showChrome && <Sidebar />}
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          {showChrome && <WorkspaceTabs />}
+          {showChrome && <WorkspaceTabs grid={grid} />}
           {showChrome && <RepoBar />}
           {showChrome && <GitMissingBanner placement="workspace" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -178,7 +179,7 @@ export function App(): React.JSX.Element {
                 {/* Kept mounted (just hidden) so chat drafts and scroll state survive
                     navigating to another view or opening global workflows. */}
                 <div className={currentView === 'chat' ? 'flex min-w-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
-                  <ChatPanel />
+                  <ChatGrid grid={grid} />
                 </div>
                 {currentView === 'settings' && <SettingsPanel />}
                 {currentView === 'sessions' && <SessionPanel />}

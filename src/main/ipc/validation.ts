@@ -18,6 +18,9 @@ export function assertTrustedSender(event: IpcMainInvokeEvent): void {
   }
 }
 
+/** Maximum length of a text submission from a secondary chat view. */
+export const MAX_SUBMISSION_TEXT_LENGTH = 1_000_000
+
 // Type guard helpers
 export function isString(value: unknown): value is string {
   return typeof value === 'string'

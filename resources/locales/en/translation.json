@@ -1126,6 +1126,13 @@
       "workspaces": "Workspaces"
     }
   },
+  "parallelChat": {
+    "add": "Show side by side",
+    "attachments": "Open in the main chat to send attachments",
+    "message": "Message {{title}}",
+    "new": "New conversation side by side",
+    "remove": "Remove from split view"
+  },
   "permissionMode": {
     "ask-commands": {
       "description": "{{agent}} will ask before running shell commands.",

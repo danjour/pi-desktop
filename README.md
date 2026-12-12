@@ -234,6 +234,10 @@ Voice dictation needs macOS Microphone permission. The app asks the first time y
 
 Download the **installer** (`…-win-x64-setup.exe`, recommended) or the **portable** `…-win-x64.exe` from [Releases](https://github.com/FaqFirebase/pi-desktop/releases). Builds are unsigned, so SmartScreen may warn; choose **More info > Run anyway**. If file edits or saves fail, see the [Controlled Folder Access](#controlled-folder-access-ransomware-protection) note below. Windows is community-tested, so please [open a bug report](https://github.com/FaqFirebase/pi-desktop/issues) if you hit a problem.
 
+## Parallel conversations
+
+In a project, click the columns icon next to New Session to start another conversation alongside the current one. To show an existing conversation, click the columns icon on its session tab. Repeat to add more panes. Each pane has its own transcript, draft and stop button. Select a pane's title to use the full composer or answer an approval in the main chat. Closing a pane leaves its session running. The layout follows the project until you close the window.
+
 ## Quick Chat
 
 Quick Chat opens a compact window for a new task or an existing session, using the same chat controls as the main window. Open it from the command palette, the **Quick Chat** button under **Tools** in the sidebar, or the tray menu. You can also set an optional global shortcut in **Settings > Keyboard shortcuts**.

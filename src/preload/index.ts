@@ -81,6 +81,8 @@ import type {
   WorkflowControlAction,
   WorkflowControlResult,
   SessionRuntimeInfo,
+  SessionPaneEvent,
+  SessionPaneMessagesResponse,
   StreamingTextSnapshot,
   SessionRuntimeCloseResult,
   SessionLaunchTaskOptions,
@@ -157,6 +159,15 @@ interface PiDesktopAPI {
     resumeTarget(cwd: string): Promise<string | null>
     getState(): Promise<unknown>
     getMessages(): Promise<unknown>
+    /** Reads bounded history without starting a process. Stale targets and failed live reads reject. */
+    paneMessages(runtimeId: string): Promise<SessionPaneMessagesResponse>
+    /** Resolves the engine's successful response, not turn completion. Invalid, busy, stale or refused sends reject. */
+    panePrompt(runtimeId: string, text: string): Promise<unknown>
+    /** Resolves the live target's successful abort response; unavailable targets and engine failures reject. */
+    paneAbort(runtimeId: string): Promise<unknown>
+    /** Replace the main window's watched runtimes. An empty list releases all of them. */
+    watchPanes(runtimeIds: string[]): Promise<void>
+    onPaneEvent(callback: (runtimeId: string, event: PiRpcEvent) => void): () => void
     getStats(): Promise<unknown>
     setName(name: string): Promise<unknown>
     exportHtml(outputPath?: string): Promise<unknown>
@@ -566,6 +577,15 @@ const api: PiDesktopAPI = {
     resumeTarget: (cwd) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_RESUME_TARGET, cwd),
     getState: () => ipcRenderer.invoke(IPC_CHANNELS.SESSION_GET_STATE),
     getMessages: () => ipcRenderer.invoke(IPC_CHANNELS.SESSION_GET_MESSAGES),
+    paneMessages: (runtimeId) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_PANE_MESSAGES, runtimeId),
+    panePrompt: (runtimeId, text) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_PANE_PROMPT, runtimeId, text),
+    paneAbort: (runtimeId) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_PANE_ABORT, runtimeId),
+    watchPanes: (runtimeIds) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_WATCH_PANES, runtimeIds),
+    onPaneEvent: (callback) => {
+      const handler = (_event: Electron.IpcRendererEvent, data: SessionPaneEvent) => callback(data.runtimeId, data.event)
+      ipcRenderer.on(IPC_CHANNELS.EVENT_SESSION_PANE, handler)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.EVENT_SESSION_PANE, handler)
+    },
     getStats: () => ipcRenderer.invoke(IPC_CHANNELS.SESSION_GET_STATS),
     setName: (name) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_SET_NAME, name),
     exportHtml: (outputPath) => ipcRenderer.invoke(IPC_CHANNELS.SESSION_EXPORT_HTML, outputPath),
