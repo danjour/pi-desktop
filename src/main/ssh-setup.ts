@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { isSshHost, type SshHelperState, type SshInspection, type SshProblem } from '../shared/ssh'
 import {
   posixShellCommand, sshCommandArgs, SSH_EXIT_BUSY, SSH_EXIT_INSTALL_CONFLICT, SSH_EXIT_RUNTIME,
-  SSH_HELPER_DIR, SSH_HELPER_ENTRY, SSH_HELPER_NAME, SSH_HELPER_PARENT, SSH_PATH, SSH_SESSION_LOCK,
+  SSH_EXIT_COMPILER, SSH_HELPER_DIR, SSH_HELPER_ENTRY, SSH_HELPER_NAME, SSH_HELPER_PARENT, SSH_PATH, SSH_SESSION_LOCK,
 } from './ssh-client'
 
 /** Only literal Host names go to the UI. OpenSSH handles all connection settings. */
@@ -71,7 +71,13 @@ export const SSH_INSTALL_COMMAND = posixShellCommand(SSH_PATH + [
   'trap \'rm -rf -- "$stage" ${old:+"$old"}\' EXIT',
   'cd "$stage"',
   'tar xzf -',
-  'npm ci --omit=dev --no-audit --no-fund --fetch-retries=1 >/dev/null',
+  'ptyarch=$(uname -m); case "$ptyarch" in x86_64) ptyarch=x64 ;; aarch64|arm64) ptyarch=arm64 ;; esac',
+  'if [ -f "prebuilds/linux-$ptyarch/pty.node" ]; then ' +
+    'npm ci --ignore-scripts --omit=dev --no-audit --no-fund --fetch-retries=1 >/dev/null; ' +
+    'mkdir -p "node_modules/node-pty/prebuilds/linux-$ptyarch"; ' +
+    'cp "prebuilds/linux-$ptyarch/pty.node" "node_modules/node-pty/prebuilds/linux-$ptyarch/pty.node"; ' +
+  'else command -v g++ >/dev/null && command -v make >/dev/null && command -v python3 >/dev/null || ' +
+    `exit ${SSH_EXIT_COMPILER}; npm ci --omit=dev --no-audit --no-fund --fetch-retries=1 >/dev/null; fi`,
   'node -e \'require("node-pty")\'',
   `if [ -e "$dest" ]; then exec 9>>"$dest/${SSH_SESSION_LOCK}"; flock -n 9 || exit ${SSH_EXIT_BUSY}; ` +
     `old=$(mktemp -d "$base/.${SSH_HELPER_NAME}-old.XXXXXXXX"); mv -T -- "$dest" "$old/helper"; fi`,
@@ -81,6 +87,7 @@ export const SSH_INSTALL_COMMAND = posixShellCommand(SSH_PATH + [
 
 export function sshProblem(stderr: string, code: number | string | null | undefined, installing: boolean): SshProblem {
   if (code === SSH_EXIT_RUNTIME) return 'runtime'
+  if (code === SSH_EXIT_COMPILER) return 'compiler'
   if (code === SSH_EXIT_BUSY) return 'busy'
   if (/host key verification failed|remote host identification has changed/i.test(stderr)) return 'trust'
   if (/permission denied|authentication failed/i.test(stderr) && code === SSH_CLIENT_ERROR_EXIT) return 'auth'

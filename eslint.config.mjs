@@ -60,6 +60,14 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
   },
+  // ESM Node scripts (the SSH helper builder).
+  {
+    files: ['scripts/build-ssh-server.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+  },
   // CommonJS Node scripts: CLI launcher and install hooks. `require()` is the
   // correct module syntax here, so the TS-oriented rule is disabled.
   {

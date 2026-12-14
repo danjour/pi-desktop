@@ -192,6 +192,8 @@ export const IPC_CHANNELS = {
   FILE_SEARCH_CONTENT: 'file:search-content',
   FILE_READ: 'file:read',
   FILE_READ_ATTACHMENT: 'file:read-attachment',
+  /** SSH helper only: record a path the remote picker confirmed, then read it. */
+  FILE_APPROVE_ATTACHMENT: 'file:approve-attachment',
   FILE_WRITE: 'file:write',
   FILE_DIFF: 'file:diff',
   FILE_STAGED_DIFF: 'file:staged-diff',

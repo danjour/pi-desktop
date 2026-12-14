@@ -1,12 +1,9 @@
 import type { Readable, Writable } from 'node:stream'
-import { IPC_CHANNELS } from '../shared/ipc-contracts'
-import { SPLIT_PANE_CALL_CHANNELS, SPLIT_PANE_UPDATE } from '../shared/split-pane'
+
+export { remoteCalls, remoteEvents } from './ssh-channels'
 
 export const MAX_FRAME = 64 * 1024 * 1024
 const MAX_BUFFERED_FRAMES = 2
-const channels = [...Object.values(IPC_CHANNELS), ...SPLIT_PANE_CALL_CHANNELS, SPLIT_PANE_UPDATE]
-export const remoteEvents = new Set<string>(channels.filter(name => name.startsWith('event:')))
-export const remoteCalls = new Set<string>(channels.filter(name => !remoteEvents.has(name) && name !== IPC_CHANNELS.UI_EDITOR_DIRTY_SET))
 
 // requests the helper handles itself, not through the IPC handlers
 export const SSH_INIT = 'init'

@@ -1,5 +1,4 @@
 import { SSH_PROTOCOL } from '../../shared/ssh'
-import { IPC_CHANNELS } from '../../shared/ipc-contracts'
 import { remoteCalls, SSH_FOCUS, SSH_INIT } from '../ssh-wire'
 import { unavailable } from './host'
 
@@ -30,7 +29,7 @@ export function createSshDispatcher(handlers: SshRequestHandlers): (frame: Recor
       } else if (method === SSH_FOCUS) {
         handlers.setFocused(args[0] === true)
       } else {
-        if (!remoteCalls.has(method) || method === IPC_CHANNELS.SETTINGS_OPEN_QUICK_CHAT) unavailable()
+        if (!remoteCalls.has(method)) unavailable()
         // JSON arrays otherwise turn omitted optional arguments into explicit nulls.
         if (Array.isArray(frame.omitted)) {
           for (const i of frame.omitted) if (Number.isInteger(i) && i >= 0 && i < args.length) args[i] = undefined

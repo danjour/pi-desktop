@@ -109,6 +109,7 @@ import type { RoleSelectors } from '../shared/agent-roles'
 import { IPC_CHANNELS } from '../shared/ipc-contracts'
 import {
   SSH_ALIASES, SSH_ARGUMENT, SSH_CONNECT, SSH_DISCONNECTED, SSH_INSPECT, SSH_INSTALL,
+  SSH_LOCAL_FILE_DROP, requireSshPathPicker,
   type SshTarget, type SshProblem, type SshInspection,
 } from '../shared/ssh'
 import type { QuickChatApi, QuickChatShortcutStatus } from '../shared/quick-chat'
@@ -889,14 +890,21 @@ const api: PiDesktopAPI = {
   },
 
   system: {
-    openDialog: (options) => sshHost ? pickRemotePath(options?.title, !options?.mode || options.mode === 'directory') : ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_OPEN_DIALOG, options),
+    openDialog: (options) => sshHost
+      ? requireSshPathPicker(pickRemotePath)(options?.title, !options?.mode || options.mode === 'directory')
+      : ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_OPEN_DIALOG, options),
     openAttachmentDialog: async (options) => {
       if (!sshHost) return ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_OPEN_ATTACHMENT_DIALOG, options)
-      const path = await pickRemotePath(options?.title, false)
-      return path ? [path] : []
+      const path = await requireSshPathPicker(pickRemotePath)(options?.title, false)
+      if (!path) return []
+      const approved = await ipcRenderer.invoke(IPC_CHANNELS.FILE_APPROVE_ATTACHMENT, path)
+      return typeof approved === 'string' ? [approved] : []
     },
     getPath: (name) => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_GET_PATH, name),
-    getPathForFile: (file) => sshHost ? '' : webUtils.getPathForFile(file),
+    getPathForFile: (file) => {
+      if (sshHost) throw new Error(SSH_LOCAL_FILE_DROP)
+      return webUtils.getPathForFile(file)
+    },
     pathKind: (path) => ipcRenderer.invoke(IPC_CHANNELS.SYSTEM_PATH_KIND, path),
     // Sandboxed preload still has a process polyfill with platform.
     platform: process.platform,

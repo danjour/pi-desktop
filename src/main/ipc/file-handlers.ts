@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { IPC_CHANNELS, isRuntimeBusy } from '../../shared/ipc-contracts'
 import { readAttachment } from '../attachment-reader'
 import { isAuthorizedAttachmentPath } from '../path-authorization'
+import { approveSshAttachment } from '../ssh-attachment'
 import { assertTrustedSender, isString } from './validation'
 import type { IpcContext } from './context'
 import { t } from '../../shared/i18n'
@@ -49,6 +50,11 @@ export function registerFileHandlers(ctx: IpcContext): void {
       throw new Error(t('errors.attachments.pathNotPermitted'))
     }
     return readAttachment(filePath)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.FILE_APPROVE_ATTACHMENT, async (_event, filePath: unknown) => {
+    if (!isString(filePath)) throw new Error('filePath must be a string')
+    return approveSshAttachment(filePath, approvedAttachmentPaths)
   })
 
   ipcMain.handle(IPC_CHANNELS.FILE_WRITE, async (event, filePath: unknown, content: unknown) => {

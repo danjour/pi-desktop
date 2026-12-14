@@ -60,6 +60,7 @@
       "pasteFailed": "Não foi possível colar a imagem",
       "readImageFailed": "Não foi possível ler os dados da imagem",
       "reading": "Adicionando anexos…",
+      "sshLocalFile": "Não dá para soltar um arquivo deste computador numa janela SSH. Escolha um arquivo no servidor.",
       "unknownMimeType": "desconhecido",
       "unsupportedImageType": "Tipo de imagem não compatível ({{mimeType}}). Use PNG, JPEG, GIF ou WebP."
     },
@@ -678,6 +679,7 @@
   },
   "errors": {
     "attachments": {
+      "notAFile": "O anexo precisa ser um arquivo comum",
       "notText": "O anexo não é um arquivo de texto nem uma imagem compatível",
       "pathNotPermitted": "O caminho do anexo não é permitido",
       "tooLarge": "O anexo é muito grande (máximo de {{limit}} MB)"
@@ -698,6 +700,8 @@
       "unknownError": "erro desconhecido"
     },
     "fileService": {
+      "notAFile": "Só um arquivo comum pode ser visualizado",
+      "previewTooLarge": "O arquivo é grande demais para visualizar (máximo {{limit}} MB)",
       "refusedRead": "Não é permitido ler arquivos fora do espaço de trabalho ativo",
       "refusedWrite": "Não é permitido gravar arquivos fora do espaço de trabalho ativo"
     },
@@ -1949,6 +1953,7 @@
   "ssh": {
     "auth": "A autenticação SSH falhou. Verifique a conta e carregue a chave no seu agente SSH.",
     "busy": "Esta conta já tem uma janela remota. Abra outra pasta nessa janela.",
+    "compiler": "Este servidor não tem um módulo de terminal pronto para o processador dele. Instale g++, make e python3 e tente de novo.",
     "connect": "Conectar via SSH",
     "disconnected": "SSH desconectado. Copie as edições não salvas antes de reabrir pela janela local.",
     "failed": "Não foi possível iniciar a sessão remota. Verifique o auxiliar e o shell remoto.",
@@ -1963,6 +1968,7 @@
     "lastProjects": "Reabrir os projetos da última vez",
     "network": "Não é possível acessar este host. Verifique o alias, a rede e a instalação do OpenSSH.",
     "openServer": "Conectar a {{host}} e reabrir os projetos da última vez",
+    "pickerUnavailable": "O seletor de caminho do SSH ainda não está pronto. Tente de novo.",
     "pin": "Mostrar {{host}} no Início e na barra lateral",
     "runtime": "O servidor precisa de Linux, Node.js 22+ e flock. A instalação também requer npm e tar.",
     "setup": "A instalação falhou. Verifique o compilador, o acesso ao npm e o diretório existente do auxiliar.",

@@ -34,11 +34,19 @@ import { isImeComposing } from '../utils/ime-composing'
 import { NO_RECALLED_PROMPT, composerDraftText, composerInsertEdit, consumeSubmittedDraft } from './composer-draft'
 import { isFileDrag } from '../../../shared/folder-drop'
 import { droppedAttachmentFiles, readDroppedAttachment } from '../utils/dropped-attachments'
+import { SSH_LOCAL_FILE_DROP, SSH_PICKER_UNAVAILABLE } from '../../../shared/ssh'
 import { readAttachmentBatch, type AttachmentSource } from '../utils/attachment-batch'
 import { readFileAsBase64 } from '../utils/file-base64'
 
 const MAX_INPUT_HEIGHT = 160
 const MIN_INPUT_HEIGHT = 40
+
+function attachmentErrorText(err: unknown, t: (key: 'chat.attach.attachFailed' | 'ssh.pickerUnavailable' | 'chat.attach.sshLocalFile') => string): string {
+  if (!(err instanceof Error)) return t('chat.attach.attachFailed')
+  if (err.message === SSH_PICKER_UNAVAILABLE) return t('ssh.pickerUnavailable')
+  if (err.message === SSH_LOCAL_FILE_DROP) return t('chat.attach.sshLocalFile')
+  return err.message
+}
 
 // Max @-mention file suggestions shown at once.
 const MAX_MENTION_RESULTS = 10
@@ -492,7 +500,7 @@ export function ChatInput({ dropZoneRef }: ChatInputProps): React.JSX.Element {
       for (const attachment of picked.attachments) addAttachment(attachment)
       if (picked.errors.length) setAttachError(picked.errors.join('\n'))
     } catch (err) {
-      if (owner.current) setAttachError(err instanceof Error ? err.message : t('chat.attach.attachFailed'))
+      if (owner.current) setAttachError(attachmentErrorText(err, t))
     } finally {
       owner.pendingReads -= 1
       if (owner.current) setIsReadingAttachments(owner.pendingReads > 0)
@@ -621,13 +629,17 @@ export function ChatInput({ dropZoneRef }: ChatInputProps): React.JSX.Element {
     if (files.length === 0) return
     event.preventDefault()
     if (isDisabled) return
+    if (window.piDesktop.ssh.host) {
+      setAttachError(t('chat.attach.sshLocalFile'))
+      return
+    }
     setAttachError(null)
     void stageAttachmentBatch(files.map((file) => ({
       label: file.name,
       path: getPathForFile?.(file) || `drop://${file.name}-${file.size}-${file.lastModified}`,
       read: () => readDroppedAttachment(file),
     })))
-  }, [isDisabled, stageAttachmentBatch, getPathForFile])
+  }, [isDisabled, stageAttachmentBatch, getPathForFile, t])
 
   // The whole chat pane takes file drops, not only the composer box. Claiming
   // a file drag here also hides the window's folder-drop overlay; a drop with

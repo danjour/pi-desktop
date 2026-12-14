@@ -258,10 +258,10 @@ Quick Chat opens a compact window for a new task or an existing session, using t
 
 **Connect via SSH** on Home or the sidebar opens a separate window on your PC. Pi or OMP, the terminal, Git, file work, and saved sessions all run under the account on the server. Nothing is copied from your PC: no checkout, no agent install, no provider keys. The window only receives the files, diffs, messages, and terminal output it shows. Use a server you trust and a separate account without admin rights.
 
-1. Install Node.js 22+, npm, Python, make, a C++ compiler, `flock`, Git and Pi or OMP on the server. Configure the agent on the server. The non-interactive shell must find Node and the agent (`~/.local/bin` and `~/.bun/bin` are also searched).
+1. Install Node.js 22+, npm, `flock`, Git and Pi or OMP on the server. Configure the agent on the server. The non-interactive shell must find Node and the agent (`~/.local/bin` and `~/.bun/bin` are also searched). A Linux build of Pi Desktop ships a prebuilt `node-pty` for that CPU (`linux-x64`, and `linux-arm64` when the build machine has an `aarch64` cross compiler), so those servers do not need a compiler. Any other CPU, or a helper built on macOS or Windows, needs `g++`, `make` and `python3` on the server; the install stops with that message before `npm ci` if they are missing.
 2. Set up OpenSSH on the PC. Verify the server's host key independently and confirm `ssh -T -o BatchMode=yes my-server true` works. Use SSH config aliases for nonstandard ports and jump hosts. No passwords or private keys go into the app.
 3. In **Connect via SSH**, choose a literal `Host` from `~/.ssh/config`, enter `user@host`, or paste `ssh my-server` and choose **Test connection**. OpenSSH resolves the actual settings. By default the server reopens the projects it had open last time; to open another folder as well, choose one under the remote home or enter an absolute path. Recent destinations are remembered locally; remove one with ×.
-4. If the helper is missing, choose **Install and connect** and confirm the destination. If it is from another Pi Desktop build (its `build-id` differs from the client's), choose **Update and connect**; an outdated helper does not know newer actions, such as split panes. The client sends its bundled helper over SSH and runs `npm ci` in a private staging directory. The server needs `tar` and access to npm. An existing installation is replaced only after you confirm, and only while no remote window uses it.
+4. If the helper is missing, choose **Install and connect** and confirm the destination. If it is from another Pi Desktop build (its `build-id` differs from the client's), choose **Update and connect**; an outdated helper does not know newer actions, such as split panes. The client sends its bundled helper over SSH and runs `npm ci` in a private staging directory. When the bundle contains a `node-pty` binary for the server's CPU, install skips native compilation. The server needs `tar` and access to npm. An existing installation is replaced only after you confirm, and only while no remote window uses it.
 
 Use the in-app install. As a manual fallback, build the helper in a matching source checkout with development dependencies installed, then copy it to the server:
 
@@ -274,7 +274,7 @@ Then run this on the server in `sh`. Like the app, it installs in a staging dire
 
 ```sh
 umask 077; b=~/.local/share; d=$b/pi-desktop-ssh; mkdir -p "$b" && s=$(mktemp -d "$b/.pi-desktop-ssh.XXXXXXXX") &&
-tar -C "$s" -xzf ~/helper.tar.gz && (cd "$s" && npm ci --omit=dev --no-audit --no-fund) &&
+tar -C "$s" -xzf ~/helper.tar.gz && (cd "$s" && arch=$(uname -m); case "$arch" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; esac; if [ -f "prebuilds/linux-$arch/pty.node" ]; then npm ci --ignore-scripts --omit=dev --no-audit --no-fund && mkdir -p "node_modules/node-pty/prebuilds/linux-$arch" && cp "prebuilds/linux-$arch/pty.node" "node_modules/node-pty/prebuilds/linux-$arch/pty.node"; else npm ci --omit=dev --no-audit --no-fund; fi) &&
 { [ ! -e "$d" ] || flock -n "$d/.session.lock" mv -T "$d" "$s.old"; } && mv -T "$s" "$d" && rm -rf "$s.old" ~/helper.tar.gz
 ```
 

@@ -111,8 +111,8 @@ export function SshConnect({ variant }: { variant: 'sidebar' | 'home' }): React.
 
 const problemKeys = {
   auth: 'ssh.auth', trust: 'ssh.trust', network: 'ssh.network', runtime: 'ssh.runtime',
-  setup: 'ssh.setup', busy: 'ssh.busy', folder: 'ssh.invalidFolder', failed: 'ssh.failed',
-} as const
+  setup: 'ssh.setup', compiler: 'ssh.compiler', busy: 'ssh.busy', folder: 'ssh.invalidFolder', failed: 'ssh.failed',
+} as const satisfies Record<SshProblem, string>
 
 const row = 'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-xs hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus'
 
