@@ -1,13 +1,12 @@
 import { create } from 'zustand'
-import { applyThemeSettings, rememberBootTheme, setUserThemes, watchSystemTheme } from './utils/theme'
-import { applyLanguageSetting } from './i18n'
-import { applyUiFont } from './utils/ui-font'
-import { unsavedSettingsDraft } from './utils/settings-autosave'
+import { sessionSwitchGate } from './store-session-gate'
+import { createSessionActions, type SessionActionDeps } from './store-session-actions'
+import { createSettingsActions } from './store-settings-actions'
 import { t } from '../../shared/i18n'
 import { agentEngineLabel, DEFAULT_AGENT_ENGINE_LABEL } from '../../shared/agent-engine-label'
 import { buildPlanningPrompt } from '../../shared/planning-prompt'
 import { isContinueShortcut } from '../../shared/continue-turn'
-import { composePrompt, resendPrompt } from './utils/compose-prompt'
+import { composePrompt } from './utils/compose-prompt'
 import { firstQueued, withQueued, withoutQueued, withoutChats, type SendQueueHold, type SendQueueHolds, type SendQueues } from './send-queue'
 import { withEditorTerminal, withoutEditorTerminal } from './editor-terminal-state'
 import type { TerminalSlot } from '../../shared/terminal-slot'
@@ -15,30 +14,27 @@ import type { ExtensionStatuses } from '../../shared/extension-status'
 import { hiddenTabsAfterActivation, moveProjectTab, projectTabs, readHiddenProjectTabs, readProjectTabOrder, rememberHiddenProjectTabs, rememberProjectTabOrder } from './utils/tab-navigation'
 import { readWorkspaceLayout, toggleWorkspaceLayout, type WorkspaceLayout } from './utils/focus-mode'
 import type { DisplayAttachment, DisplayMessage } from './message-parsing'
-import { appendPromptHistory, applyChatStreamUpdate, applyChatToolExecution, chatEventNotice, parseChatMessage, retainChatMessageIdentity, turnErrorText, type ChatToolCall } from './chat-session-state'
+import { appendPromptHistory, applyChatStreamUpdate, applyChatToolExecution, chatEventNotice, parseChatMessage, turnErrorText, type ChatToolCall } from './chat-session-state'
 import { isStoppedAnswer } from '../../shared/stopped-answer'
 import { createStaleGuard } from './utils/stale-guard'
 import { formatIpcError } from './utils/ipc-error'
 import { createFrameBatch } from './frame-batch'
 import { splitClaudeCliMarkers } from './claude-cli-markers'
-import { markUnansweredToolCallsRunning, settleRunningToolCall } from './reattached-tool-calls'
+import { settleRunningToolCall } from './reattached-tool-calls'
 import { normalizePiCommands, type PiCommand } from '../../shared/pi-command'
 import { expandsAsPromptTemplate, normalizeSkillCommand } from '../../shared/expanded-commands'
 import type { SkillGroup } from '../../shared/skill-groups'
-import { forkPointForUserMessage, normalizeForkMessages, type ForkPoint } from '../../shared/fork-point'
+import { forkPointForUserMessage, type ForkPoint } from '../../shared/fork-point'
 import { buildLineageTree, type LineageNode } from '../../shared/session-lineage'
-import { clampSidebarWidth } from '../../shared/sidebar-width'
 import { workspaceNameFromFolderPath } from '../../shared/folder-drop'
 import { pathsEqual } from '../../shared/path-compare'
-import { isBrowserPaneUrl } from '../../shared/browser-pane'
 import { SPLIT_PANE_SLOTS, type SplitPaneSlot } from '../../shared/split-pane'
 import type { QuickChatTarget } from '../../shared/quick-chat'
-import { EDITED_TITLE_MAX_CHARS, sessionPreview, stripInjectedPreamble, truncateTitle } from '../../shared/session-preview'
+import { sessionPreview, stripInjectedPreamble } from '../../shared/session-preview'
 import { validateModelsConfig, mergeModelsConfig, type ModelsConfig } from '../../shared/models-config'
 import {
   applyOmpLifecycle,
   applyOmpProgress,
-  applyOmpSubagentList,
   applySubagentToolEvent,
   isSubagentTool,
   PI_ASYNC_WIDGET_KEY,
@@ -365,7 +361,7 @@ export interface SplitPaneEntry {
   weight: number
 }
 
-interface AppState extends WorkspaceLayout {
+export interface AppState extends WorkspaceLayout {
   // Pi process
   piStatus: PiProcessStatus
   /** Non-null only while piStatus is 'starting'. */
@@ -600,7 +596,7 @@ interface AppState extends WorkspaceLayout {
   lineage: LineageNode[]
 }
 
-interface AppActions {
+export interface AppActions {
   // Pi lifecycle
   startPi: (options?: Record<string, unknown>) => Promise<void>
   /**
@@ -966,12 +962,7 @@ function consumeLocalEcho(text: string): boolean {
 }
 
 // Latest path requested for switch — rapid clicks only run the final one.
-let pendingSwitchPath: string | null = null
-let switchCoalesceTimer: ReturnType<typeof setTimeout> | null = null
-/** Resolve for the in-flight coalesce wait — invoked immediately when superseded. */
-let switchCoalesceResolve: (() => void) | null = null
-// Only one get_messages/switch pipeline at a time (Pi + IPC can't keep up).
-let switchPipeline: Promise<void> = Promise.resolve()
+// The attach backfill shares this gate (store-session-gate.ts).
 // The last-session lookup a start must wait for, so a send or a model-picker
 // open during the lookup joins the resumed session instead of racing it.
 let pendingLastSessionOpen: Promise<boolean> | null = null
@@ -993,8 +984,8 @@ function enqueueAttachBackfill(get: () => AppState & AppActions): Promise<void> 
     }
     await get().reloadActiveSession({ refreshList: false })
   }
-  switchPipeline = switchPipeline.then(load, load)
-  return switchPipeline
+  sessionSwitchGate.pipeline = sessionSwitchGate.pipeline.then(load, load)
+  return sessionSwitchGate.pipeline
 }
 
 /**
@@ -1230,8 +1221,6 @@ function sessionTitleForFork(sessionName: string | null | undefined, messages: D
 
 // Coalesce filesystem session-list walks: rapid switches used to stack N full
 // directory scans and freeze the renderer/main.
-let sessionListRefreshInFlight = false
-let sessionListRefreshQueued = false
 let sessionListRefreshTimer: ReturnType<typeof setTimeout> | null = null
 
 /**
@@ -1414,8 +1403,8 @@ function closeMostRecentRunning(
 
 // ─── Store ───────────────────────────────────────────────────────────────────
 
-type StoreGet = () => AppState & AppActions
-type StoreSet = (partial: Partial<AppState & AppActions>) => void
+export type StoreGet = () => AppState & AppActions
+export type StoreSet = (partial: Partial<AppState & AppActions>) => void
 
 interface ArbiterStepBase {
   request: string
@@ -1585,6 +1574,37 @@ let latestPackageUpdateCheck = 0
 const customModelsLoads = createStaleGuard()
 // The startup check can end after a Check again; only the newest result is kept.
 const gitAvailabilityLoads = createStaleGuard()
+
+function sessionActionDeps(): SessionActionDeps {
+  return {
+    bumpLoad: () => ++sessionLoadGeneration,
+    load: () => sessionLoadGeneration,
+    bumpActivation: () => ++activationIntentGeneration,
+    activation: () => activationIntentGeneration,
+    bumpHistory: () => ++historyLoadId,
+    history: () => historyLoadId,
+    historyRuntime: () => historyLoadingRuntime,
+    setHistoryRuntime: (id) => { historyLoadingRuntime = id },
+    bumpStateRequest: () => ++sessionStateRequestId,
+    stateRequest: () => sessionStateRequestId,
+    idleTurnState,
+    generateId,
+    scheduleSessionListRefresh,
+    forgetChats,
+    beginSessionLoad,
+    failSessionLoad,
+    applyActivatedRuntime,
+    reportSessionSwitchError,
+    parseMessagesChunked,
+    enqueueAttachBackfill,
+    withPromptRefusal,
+    sessionNamePatch,
+    sessionTitleForFork,
+    runSessionCommand,
+    forkPointOfMessage,
+    reportChatError,
+  }
+}
 
 export const useAppStore = create<AppState & AppActions>((set, get) => ({
   // ─── Initial State ────────────────────────────────────────────────────
@@ -2150,562 +2170,7 @@ export const useAppStore = create<AppState & AppActions>((set, get) => ({
 
   // ─── Session ──────────────────────────────────────────────────────────
 
-  createNewSession: async () => {
-    const gen = ++sessionLoadGeneration
-    try {
-      // A new session owns a new Pi process. Never stop or warn about the
-      // session the user is leaving; it continues working in the background.
-      const result = await window.piDesktop.session.createNew() as SessionRuntimeInfo | { success?: boolean; error?: string } | null
-      if (gen !== sessionLoadGeneration) return
-      if (result && 'success' in result && result.success === false) {
-        get().addMessage({
-          id: generateId(),
-          role: 'system',
-          content: result.error ?? t('store.messages.cannotCreateSession'),
-          timestamp: Date.now(),
-        })
-        set(idleTurnState())
-        return
-      }
-      get().clearMessages()
-      const runtime = result && 'runtimeId' in result ? result : null
-      set({
-        currentView: 'chat',
-        sessionState: null,
-        sessionStats: null,
-        composerFocusRequested: true,
-        // A new session has no history to wait for. Show the empty chat
-        // immediately; the runtime event hydrates its generated session path
-        // when Pi is ready, while piStatus still communicates startup.
-        sessionLoading: false,
-        ...(runtime ? {
-          activeSessionRuntimeId: runtime.runtimeId,
-          piStatus: runtime.status === 'stopped' ? 'starting' : runtime.status,
-          piPid: runtime.pid,
-          piEngine: runtime.engine ?? 'pi',
-          piError: runtime.error,
-        } : {}),
-      })
-      // The runtime start is intentionally asynchronous. Its runtime event
-      // hydrates this empty chat once Pi is ready.
-      scheduleSessionListRefresh(get)
-    } catch (err) {
-      if (gen !== sessionLoadGeneration) return
-      get().addMessage({
-        id: generateId(),
-        role: 'system',
-        content: t('store.messages.newSessionError', { detail: err instanceof Error ? err.message : String(err) }),
-        timestamp: Date.now(),
-      })
-    }
-  },
-
-  launchTask: async (options) => {
-    const prompt = options.prompt.trim()
-    if (!prompt) return false
-    let workspaceId = options.workspaceId
-    let gen = 0
-    try {
-      if (get().activeWorkspace?.id !== workspaceId) {
-        if (!(await get().activateWorkspace(workspaceId, { awaitingSession: true }))) return false
-      }
-      let reusedWorktree = false
-      if (options.isolated) {
-        const label = prompt.split(/\r?\n/, 1)[0]?.trim().slice(0, 60) || t('store.messages.defaultTaskLabel')
-        const knownWorkspaceIds = new Set(get().workspaces.map((workspace) => workspace.id))
-        const workspace = await window.piDesktop.workspace.createTab({
-          name: label,
-          sourceWorkspaceId: workspaceId,
-          taskPrompt: prompt,
-          startPi: false,
-        })
-        reusedWorktree = knownWorkspaceIds.has(workspace.id) || workspace.managed === false
-        await get().loadWorkspaces()
-        if (!(await get().activateWorkspace(workspace.id, { awaitingSession: true }))) return false
-        workspaceId = workspace.id
-      }
-
-      gen = ++sessionLoadGeneration
-      const runtime = await window.piDesktop.session.launchTask({
-        workspaceId,
-        prompt,
-      })
-      if (gen !== sessionLoadGeneration) return false
-      get().clearMessages()
-      set({
-        currentView: 'chat',
-        sessionState: null,
-        sessionStats: null,
-        sessionLoading: true,
-        activeSessionRuntimeId: runtime.runtimeId,
-        piStatus: runtime.status === 'stopped' ? 'starting' : runtime.status,
-        piPid: runtime.pid,
-        piEngine: runtime.engine ?? 'pi',
-        piError: runtime.error,
-      })
-      if (reusedWorktree) {
-        get().addMessage({
-          id: generateId(),
-          role: 'system',
-          content: t('store.messages.reusedWorktree'),
-          timestamp: Date.now(),
-        })
-      }
-      scheduleSessionListRefresh(get)
-      return true
-    } catch (err) {
-      if (gen !== 0 && gen !== sessionLoadGeneration) return false
-      get().addMessage({
-        id: generateId(),
-        role: 'system',
-        content: t('store.messages.taskLaunchError', { detail: err instanceof Error ? err.message : String(err) }),
-        timestamp: Date.now(),
-      })
-      set({ sessionLoading: false })
-      return false
-    }
-  },
-
-  closeSessionTab: async (runtimeId) => {
-    const runtime = get().sessionRuntimes[runtimeId]
-    if (!runtime) return
-
-    if (isRuntimeBusy(runtime.activity)) {
-      const confirmed = await get().requestConfirm({
-        title: t('store.confirm.closeSessionTabTitle'),
-        message: t('store.confirm.closeSessionTabMessage'),
-        confirmLabel: t('store.confirm.closeTabLabel'),
-        cancelLabel: t('store.confirm.keepWorkingLabel'),
-        danger: true,
-      })
-      if (!confirmed) return
-    }
-
-    const wasActive = runtimeId === get().activeSessionRuntimeId || runtime.active
-    try {
-      const result = await window.piDesktop.session.closeRuntime(runtimeId)
-      if (!result) return
-
-      // The main process broadcasts the closed marker, but remove locally too
-      // so a renderer that races that event cannot leave a ghost tab behind.
-      forgetChats(set, get, [runtimeId])
-      set((state) => {
-        const { [runtimeId]: _closed, ...remaining } = state.sessionRuntimes
-        return {
-          sessionRuntimes: remaining,
-          ...(state.activeSessionRuntimeId === runtimeId ? { activeSessionRuntimeId: null } : {}),
-        }
-      })
-
-      if (wasActive) {
-        const replacementPath = result.replacementSessionPath
-        if (replacementPath) {
-          await get().switchSession(replacementPath, get().activeWorkspace?.path)
-        } else {
-          get().clearMessages()
-          set({
-            sessionState: null,
-            sessionStats: null,
-            sessionLoading: false,
-            activeSessionRuntimeId: null,
-            piStatus: 'stopped',
-            piPid: null,
-            piError: null,
-          })
-        }
-      }
-      void get().refreshSessionList()
-    } catch (err) {
-      get().addMessage({
-        id: generateId(),
-        role: 'system',
-        content: t('store.messages.closeSessionError', { detail: err instanceof Error ? err.message : String(err) }),
-        timestamp: Date.now(),
-      })
-    }
-  },
-
-  switchSession: async (path, projectPath) => {
-    // Already on this session — avoid a full history reload. The explicit
-    // sessionLoading check still handles a fast workspace switch that cleared
-    // the view before the target runtime was bound.
-    if (
-      get().sessionState?.sessionFile === path &&
-      !get().sessionLoading &&
-      get().messages.length > 0
-    ) {
-      // A focus request outside chat is dropped, so open chat with it.
-      set({ currentView: 'chat', composerFocusRequested: true })
-      return
-    }
-
-    // Coalesce rapid clicks: only the last target starts hydration.
-    pendingSwitchPath = path
-    const gen = ++sessionLoadGeneration
-    if (switchCoalesceTimer) {
-      clearTimeout(switchCoalesceTimer)
-      switchCoalesceTimer = null
-    }
-    if (switchCoalesceResolve) {
-      const prev = switchCoalesceResolve
-      switchCoalesceResolve = null
-      prev()
-    }
-    await new Promise<void>((resolve) => {
-      switchCoalesceResolve = resolve
-      switchCoalesceTimer = setTimeout(() => {
-        switchCoalesceTimer = null
-        switchCoalesceResolve = null
-        resolve()
-      }, 40)
-    })
-    if (gen !== sessionLoadGeneration || pendingSwitchPath !== path) return
-
-    const run = async (): Promise<void> => {
-      if (gen !== sessionLoadGeneration || pendingSwitchPath !== path) return
-      try {
-        beginSessionLoad(set, get)
-        const result = await window.piDesktop.session.switch(path, projectPath) as SessionRuntimeInfo | { success?: boolean; error?: string } | null
-        if (gen !== sessionLoadGeneration) return
-        if (result && 'success' in result && result.success === false) {
-          failSessionLoad(set, get, result.error ?? t('store.messages.cannotActivateSession'))
-          return
-        }
-        const runtime = result && 'runtimeId' in result ? result : null
-        applyActivatedRuntime(set, get, runtime, get().activeWorkspace?.id, { currentView: 'chat' })
-      } catch (err) {
-        reportSessionSwitchError(set, get, gen, err)
-      }
-    }
-
-    switchPipeline = switchPipeline.then(run, run)
-    await switchPipeline
-  },
-
-  /**
-   * Activate a runtime by id. A file-less session has no path for
-   * switchSession, so Quick Chat's "Open in Main" comes here.
-   */
-  activateRuntime: async (workspaceId, runtimeId) => {
-    const intent = ++activationIntentGeneration
-    const loadGen = sessionLoadGeneration
-    const superseded = (): boolean => intent !== activationIntentGeneration || loadGen !== sessionLoadGeneration
-    if (!(await get().confirmDiscardEditorChanges()) || superseded()) return false
-    // A workspace switch keeps the old turn running in the background; only a
-    // swap inside one workspace abandons it.
-    const sameWorkspace = get().activeWorkspace?.id === workspaceId
-    if (sameWorkspace && !(await get().confirmSessionChange('switch'))) return false
-    if (superseded()) return false
-    // The catch reads gen, so it is declared outside the try.
-    let gen = 0
-    try {
-      if (!sameWorkspace) {
-        if (!(await get().activateWorkspace(workspaceId, { awaitingSession: true, skipDirtyConfirm: true }))) return false
-        if (intent !== activationIntentGeneration) return false
-      }
-      gen = ++sessionLoadGeneration
-      const workspace = get().activeWorkspace
-      if (!workspace || workspace.id !== workspaceId) return false
-      beginSessionLoad(set, get, { currentView: 'chat' })
-      const runtime = await window.piDesktop.session.activateRuntime(workspaceId, runtimeId)
-      if (gen !== sessionLoadGeneration || !runtime) return false
-      applyActivatedRuntime(set, get, runtime, workspaceId)
-      return true
-    } catch (err) {
-      reportSessionSwitchError(set, get, gen, err)
-      return false
-    }
-  },
-
-  reloadActiveSession: async (options) => {
-    const gen = sessionLoadGeneration
-    const refreshList = options?.refreshList ?? true
-
-    // A runtime that has not finished starting cannot answer get_messages —
-    // its 'running' event re-runs this. Ending the loading state here would
-    // flash the empty new-session view between the click and startup.
-    if (get().piStatus !== 'running') return
-
-    const loadId = ++historyLoadId
-    const runtimeId = get().activeSessionRuntimeId
-    const workspaceId = get().activeWorkspace?.id
-    const messagesAtStart = get().messages
-    historyLoadingRuntime = runtimeId
-    const isCurrent = (): boolean => loadId === historyLoadId && gen === sessionLoadGeneration &&
-      runtimeId === get().activeSessionRuntimeId && workspaceId === get().activeWorkspace?.id
-    set({ sessionLoading: true })
-    void get().refreshSessionState()
-    void get().refreshSessionStats()
-
-    try {
-      const response = await window.piDesktop.session.getMessages()
-      if (!isCurrent()) return
-
-      if (response && typeof response === 'object') {
-        const resp = response as {
-          success?: boolean
-          data?: {
-            messages?: unknown[]
-            truncatedFromStart?: boolean
-            totalMessageCount?: number
-          }
-        }
-        if (resp.success && resp.data?.messages) {
-          const rawMessages = resp.data.messages as unknown[]
-          const shippedCount = rawMessages.length
-          const loaded = await parseMessagesChunked(rawMessages, gen)
-          if (loaded === null || !isCurrent()) return
-          // A snapshot taken before a live commit must never replace that commit.
-          // Recover missing pre-attach history at the next idle boundary instead.
-          if (get().messages !== messagesAtStart || (get().isStreaming && messagesAtStart.length > 0)) {
-            set({ sessionLoading: false, reattachedMidTurn: get().isStreaming })
-            if (!get().isStreaming) void enqueueAttachBackfill(get)
-            return
-          }
-          const truncated = resp.data.truncatedFromStart === true
-          const total = typeof resp.data.totalMessageCount === 'number' ? resp.data.totalMessageCount : shippedCount
-          // Surface a one-line notice when older turns were dropped for perf.
-          // Use the raw shipped count (not parse survivors) for "latest N of M".
-          if (truncated && shippedCount > 0) {
-            loaded.unshift({
-              id: generateId(),
-              role: 'system',
-              content: t('store.messages.truncatedHistory', { count: shippedCount, total }),
-              timestamp: Date.now(),
-            })
-          }
-          const messages = retainChatMessageIdentity(loaded, messagesAtStart)
-          // Back in a turn that is still running: its unanswered tools are running.
-          const reattached = get().isStreaming && get().reattachedMidTurn
-          set({
-            messages: withPromptRefusal(
-              reattached ? markUnansweredToolCallsRunning(messages) : messages,
-              runtimeId ? get().sessionRuntimes[runtimeId] : undefined
-            ),
-            sessionLoading: false,
-          })
-        } else {
-          set({ sessionLoading: false })
-        }
-      } else {
-        set({ sessionLoading: false })
-      }
-      if (refreshList) scheduleSessionListRefresh(get)
-    } catch {
-      if (isCurrent()) set({ sessionLoading: false })
-    } finally {
-      if (loadId === historyLoadId) historyLoadingRuntime = null
-    }
-  },
-
-  openSessionItem: async (session) => {
-    // Auto-switch workspace if the session is from a different project. Skip
-    // the resume+history load — switchSession below loads the target session
-    // once. Paths are compared the way main compares them (case-insensitive on
-    // Windows): a casing mismatch here would route an existing workspace down
-    // the create path, which main turns into a silent activation.
-    const { activeWorkspace, workspaces } = get()
-    const projectPath = session.projectPath
-    if (projectPath && !(activeWorkspace && pathsEqual(activeWorkspace.path, projectPath))) {
-      const matchingWs = workspaces.find((w) => pathsEqual(w.path, projectPath))
-      if (matchingWs) {
-        if (!(await get().activateWorkspace(matchingWs.id, { awaitingSession: true }))) return
-      } else {
-        await get().createWorkspace(session.projectName, projectPath)
-        const newWs = get().workspaces.find((w) => pathsEqual(w.path, projectPath))
-        if (newWs && !(await get().activateWorkspace(newWs.id, { awaitingSession: true }))) return
-      }
-    }
-    // switchSession's working-workspace guard covers the live-turn cases from
-    // here on: the turn's own session re-attaches instead of switching, and
-    // opening a different session of a mid-turn workspace warns first.
-    await get().switchSession(session.path, projectPath)
-    // Bring the chat into view (may be on Settings/Notes/etc.). In-app
-    // switches keep their remembered scroll position, so no force-to-bottom.
-    get().setCurrentView('chat')
-  },
-
-  refreshSessionState: async () => {
-    const requestId = ++sessionStateRequestId
-    const gen = sessionLoadGeneration
-    const runtimeId = get().activeSessionRuntimeId
-    const workspaceId = get().activeWorkspace?.id
-    try {
-      const response = await window.piDesktop.session.getState()
-      if (requestId !== sessionStateRequestId || gen !== sessionLoadGeneration ||
-        runtimeId !== get().activeSessionRuntimeId || workspaceId !== get().activeWorkspace?.id) return
-      if (response && typeof response === 'object') {
-        const resp = response as { success?: boolean; data?: SessionState }
-        if (resp.success && resp.data) {
-          set({ sessionState: resp.data })
-          void get().refreshSubagentTasks()
-        }
-      }
-    } catch {
-      // Silent failure
-    }
-  },
-
-  // Seed OMP's running subagents and learn whether OMP reports them by event.
-  // Called with every session-state refresh, so a chat switch re-seeds it.
-  refreshSubagentTasks: async () => {
-    const gen = sessionLoadGeneration
-    const runtimeId = get().activeSessionRuntimeId
-    if (!runtimeId) return
-    try {
-      const result = await window.piDesktop.subagents.list(runtimeId)
-      if (gen !== sessionLoadGeneration || runtimeId !== get().activeSessionRuntimeId) return
-      set((state) => ({
-        subagentEventsSupported: result.supported,
-        subagentTasks: result.supported ? applyOmpSubagentList(state.subagentTasks, result.tasks) : state.subagentTasks,
-      }))
-    } catch {
-      // No list: the rows the events and tools gave stay as they are.
-    }
-  },
-
-  selectSubagentTask: (id) => set({ selectedSubagentTaskId: id }),
-
-  setSubagentTaskStatus: (id, status) =>
-    set((state) => ({
-      subagentTasks: state.subagentTasks.map((task) =>
-        task.id === id && task.status !== status ? { ...task, status, currentTool: undefined } : task
-      ),
-    })),
-
-  refreshSessionStats: async () => {
-    try {
-      const response = await window.piDesktop.session.getStats()
-      if (response && typeof response === 'object') {
-        const resp = response as { success?: boolean; data?: SessionStats }
-        if (resp.success && resp.data) {
-          set({ sessionStats: resp.data })
-        }
-      }
-    } catch {
-      // Silent failure
-    }
-  },
-
-  refreshSessionList: async () => {
-    if (sessionListRefreshInFlight) {
-      sessionListRefreshQueued = true
-      return
-    }
-    sessionListRefreshInFlight = true
-    try {
-      const list = await window.piDesktop.session.list()
-      const sessionState = get().sessionState
-      const activeWorkspace = get().activeWorkspace
-      // A prompt on screen counts: the engine may not have recorded it yet.
-      const activeHasContent =
-        (sessionState?.messageCount ?? 0) > 0 || get().messages.some((message) => message.role === 'user')
-      const hasActiveSession = activeHasContent && sessionState?.sessionFile
-        ? list.some((item) => item.path === sessionState.sessionFile || item.sessionId === sessionState.sessionId)
-        : false
-
-      const sessionList = hasActiveSession
-        ? list
-        : activeHasContent && sessionState?.sessionFile
-        ? [
-            {
-              path: sessionState.sessionFile,
-              name: sessionState.sessionName,
-              // The engine may not have written the file yet, so the preview is
-              // the first prompt on screen until a list refresh reads the file.
-              preview: get().messages.find((message) => message.role === 'user')?.content ?? null,
-              sessionId: sessionState.sessionId,
-              piSessionId: sessionState.sessionId,
-              lastModified: Date.now(),
-              messageCount: sessionState.messageCount,
-              projectPath: activeWorkspace?.path ?? '',
-              projectName: activeWorkspace?.name ?? '',
-            },
-            ...list,
-          ]
-        : list
-
-      set({ sessionList })
-    } catch {
-      // Silent failure
-    } finally {
-      sessionListRefreshInFlight = false
-      if (sessionListRefreshQueued) {
-        sessionListRefreshQueued = false
-        void get().refreshSessionList()
-      }
-    }
-  },
-
-  setSessionName: async (name) => {
-    const sessionFile = get().sessionState?.sessionFile ?? null
-    try {
-      const response = await window.piDesktop.session.setName(name) as { success?: boolean } | null
-      // Pi also emits `session_info_changed` for the new name; OMP sends no
-      // event, so a confirmed rename is applied here. Both carry the same name.
-      if (response?.success !== true) return
-      set((state) => sessionNamePatch(state, sessionFile, name))
-    } catch {
-      // Silent failure
-    }
-  },
-
-  loadForkMessages: async () => {
-    try {
-      const raw = await window.piDesktop.session.getForkMessages()
-      set({ forkMessages: normalizeForkMessages(raw) })
-    } catch {
-      set({ forkMessages: [] })
-    }
-  },
-
-  forkFrom: async (entryId) => {
-    if (!(await get().confirmSessionChange('fork'))) return false
-    const result = await runSessionCommand(get, () => window.piDesktop.session.fork(entryId),
-      (detail) => t('store.messages.forkError', { detail }))
-    if (!result) return false
-    await get().reloadActiveSession()
-    // An extension can cancel the fork; the session then stays where it was.
-    return result.data?.cancelled !== true
-  },
-
-  branchFromMessage: async (messageId) => {
-    let point: ForkPoint
-    try {
-      point = await forkPointOfMessage(get, messageId)
-    } catch (err) {
-      reportChatError(get, (detail) => t('store.messages.forkError', { detail }), err)
-      return false
-    }
-    return get().forkFrom(point.entryId)
-  },
-
-  editAndResend: async (messageId, text) => {
-    // The fork replaces the message list, so take the images first.
-    const prompt = resendPrompt(text, get().messages.find((message) => message.id === messageId)?.attachments)
-    try {
-      const point = await forkPointOfMessage(get, messageId)
-      const title = sessionTitleForFork(get().sessionState?.sessionName, get().messages)
-      if (!(await get().forkFrom(point.entryId))) return false
-      // The fork starts with the same first message, so unnamed it would list
-      // under the same title as the session it came from.
-      if (title) {
-        await get().setSessionName(t('store.messages.editedSessionName', { title: truncateTitle(title, EDITED_TITLE_MAX_CHARS) }))
-      }
-    } catch (err) {
-      reportChatError(get, (detail) => t('store.messages.editResendError', { detail }), err)
-      return false
-    }
-    await get().sendPrompt(prompt.message, prompt.options)
-    return true
-  },
-
-  cloneBranch: async () => {
-    if (!(await get().confirmSessionChange('clone'))) return
-    const result = await runSessionCommand(get, () => window.piDesktop.session.clone(),
-      (detail) => t('store.messages.cloneError', { detail }))
-    if (result) await get().reloadActiveSession()
-  },
+  ...createSessionActions(set, get, sessionActionDeps()),
 
   // ─── Model ────────────────────────────────────────────────────────────
 
@@ -2943,122 +2408,8 @@ export const useAppStore = create<AppState & AppActions>((set, get) => ({
 
   toggleReview: () => set((state) => ({ reviewOpen: !state.reviewOpen })),
 
-  loadSettings: async () => {
-    try {
-      const settings = await window.piDesktop.settings.getAll()
-      set({ settings })
+  ...createSettingsActions(set, get),
 
-      // User themes are optional: when the list fails, the built-in themes,
-      // font size, and language below must still apply.
-      try {
-        const { themes, warnings } = await window.piDesktop.themes.list()
-        for (const warning of warnings) {
-          console.warn(warning)
-        }
-        setUserThemes(themes)
-      } catch (error) {
-        console.warn('[settings] user themes unavailable', error)
-      }
-
-      applyThemeSettings(settings)
-      rememberBootTheme(settings)
-      // Re-apply on OS light/dark changes while the app is open, but only
-      // when the effective (draft or saved) theme is 'system'.
-      watchSystemTheme(() => {
-        const state = get()
-        return state.settingsDraft.theme ?? state.settings?.theme ?? 'system'
-      })
-
-      // Apply font size
-      document.documentElement.style.fontSize = `${settings.fontSize}px`
-      applyUiFont(settings.uiFontFamily)
-
-      // Settings reload after each save, so this also applies a changed language.
-      await applyLanguageSetting(settings.language)
-    } catch {
-      // Silent failure
-    }
-  },
-
-  setSettingsDraft: (patch) =>
-    set((state) => ({ settingsDraft: { ...state.settingsDraft, ...patch } })),
-
-  setPermissionRulesDraft: (scope, rules) =>
-    set((state) => ({ permissionRulesDrafts: { ...state.permissionRulesDrafts, [scope]: rules } })),
-
-  clearSettingsDraft: () =>
-    set({ settingsDraft: {}, permissionRulesDrafts: { global: null, workspace: null } }),
-
-  settleSettingsDraft: (written) =>
-    set((state) => ({ settingsDraft: unsavedSettingsDraft(state.settingsDraft, written) })),
-
-  settlePermissionRulesDraft: (scope, written) =>
-    set((state) => state.permissionRulesDrafts[scope] === written
-      ? { permissionRulesDrafts: { ...state.permissionRulesDrafts, [scope]: null } }
-      : {}),
-
-  setPermissionMode: async (mode) => {
-    if (!(await get().confirmSessionChange('permissionMode'))) return
-    const updated = await window.piDesktop.settings.save({ permissionMode: mode })
-    set({ settings: updated })
-    if (get().piStatus === 'running') {
-      await get().restartPi()
-    }
-    await get().applyPermissionModeToSessions()
-  },
-
-  updateSkillGroups: async (change) => {
-    const current = get().settings
-    if (!current) return
-    // Shown at once and saved after, so quick edits (collapse, then move)
-    // each build on the last one instead of on a save still in flight.
-    const skillGroups = change(current.skillGroups)
-    set({ settings: { ...current, skillGroups } })
-    try {
-      const updated = await window.piDesktop.settings.save({ skillGroups })
-      if (get().settings?.skillGroups === skillGroups) set({ settings: updated })
-    } catch {
-      await get().loadSettings()
-    }
-  },
-
-  updateSshHosts: async (change) => {
-    const current = get().settings
-    if (!current) return
-    const sshHosts = change(current.sshHosts)
-    set({ settings: { ...current, sshHosts } })
-    try {
-      const updated = await window.piDesktop.settings.save({ sshHosts })
-      if (get().settings?.sshHosts === sshHosts) set({ settings: updated })
-    } catch {
-      await get().loadSettings()
-    }
-  },
-
-  saveSidebarWidth: async (width) => {
-    // Called once when a drag ends, never per mousemove — the live width is local
-    // to the sidebar so dragging does not write settings.json on every pixel.
-    const updated = await window.piDesktop.settings.save({
-      sidebarWidth: clampSidebarWidth(width),
-    })
-    set({ settings: updated })
-  },
-
-  toggleSessionGroupCollapsed: async (projectPath) => {
-    const current = get().settings?.collapsedSessionGroups ?? []
-    const next = current.includes(projectPath)
-      ? current.filter((p) => p !== projectPath)
-      : [...current, projectPath]
-    const updated = await window.piDesktop.settings.save({ collapsedSessionGroups: next })
-    set({ settings: updated })
-  },
-
-  saveBrowserPaneUrl: async (workspacePath, url) => {
-    const current = get().settings?.browserPaneUrls ?? {}
-    if (!isBrowserPaneUrl(url) || current[workspacePath] === url) return
-    const updated = await window.piDesktop.settings.save({ browserPaneUrls: { ...current, [workspacePath]: url } })
-    set({ settings: updated })
-  },
 
   loadCommands: async () => {
     try {
