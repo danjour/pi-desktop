@@ -4,7 +4,23 @@ export const SSH_ALIASES = 'ssh:aliases'
 export const SSH_INSPECT = 'ssh:inspect'
 export const SSH_INSTALL = 'ssh:install'
 
-export type SshProblem = 'auth' | 'trust' | 'network' | 'runtime' | 'setup' | 'busy' | 'folder' | 'failed'
+export type SshProblem = 'auth' | 'trust' | 'network' | 'runtime' | 'setup' | 'compiler' | 'busy' | 'folder' | 'failed'
+
+/**
+ * English text for a path picker that is not registered yet. The preload cannot
+ * follow the interface language, so the composer maps this exact message to
+ * `ssh.pickerUnavailable`.
+ */
+export const SSH_PICKER_UNAVAILABLE = 'The SSH path picker is not ready yet. Try again.'
+
+/** English text when a local file is dropped on an SSH window. The composer maps it to `chat.attach.sshLocalFile`. */
+export const SSH_LOCAL_FILE_DROP = 'A file from this computer cannot be dropped into an SSH window. Choose a file on the server.'
+
+/** Rejects when the SSH window has not registered its path picker. */
+export function requireSshPathPicker<T>(picker: T | undefined): T {
+  if (picker === undefined) throw new Error(SSH_PICKER_UNAVAILABLE)
+  return picker
+}
 /** `outdated`: the server's helper is from another build than this client's, so its channels may not match. */
 export type SshHelperState = 'missing' | 'outdated' | 'current'
 export type SshInspection =

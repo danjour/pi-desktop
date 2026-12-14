@@ -28,6 +28,10 @@ function execGit(args: string[], options: ExecFileOptions): Promise<{ stdout: st
 // whole-worktree status or diff on a repo with many changes easily exceeds.
 const GIT_OUTPUT_MAX_BUFFER_BYTES = 64 * 1024 * 1024
 
+/** Preview and the code editor read the whole file into the renderer. Larger files are refused. */
+export const MAX_PREVIEW_FILE_BYTES = 2 * 1024 * 1024
+const MAX_PREVIEW_FILE_MEGABYTES = MAX_PREVIEW_FILE_BYTES / (1024 * 1024)
+
 const PARENT_ESCAPE = '..'
 
 const WORKSPACE_ESCAPE_KEYS = {
@@ -635,6 +639,11 @@ export class FileService {
    */
   async readFileContent(filePath: string): Promise<string> {
     const resolvedFile = await this.resolveInsideWorkspace(filePath, 'read')
+    const info = await stat(resolvedFile)
+    if (!info.isFile()) throw new Error(t('errors.fileService.notAFile'))
+    if (info.size > MAX_PREVIEW_FILE_BYTES) {
+      throw new Error(t('errors.fileService.previewTooLarge', { limit: MAX_PREVIEW_FILE_MEGABYTES }))
+    }
     return readFile(resolvedFile, 'utf-8')
   }
 

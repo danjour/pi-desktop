@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { toPreviewLoadError } from './preview-load-error'
 
-test('keeps an Error instance message verbatim', () => {
+test('keeps an Error message and strips the IPC prefix', () => {
+  assert.deepEqual(toPreviewLoadError(new Error("Error invoking remote method 'file:read': Error: File is too large to preview (max 2 MB)"), 'readFailed'), {
+    kind: 'message',
+    text: 'File is too large to preview (max 2 MB)',
+  })
   assert.deepEqual(toPreviewLoadError(new Error('disk full'), 'readFailed'), {
     kind: 'message',
     text: 'disk full',

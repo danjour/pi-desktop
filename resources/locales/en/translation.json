@@ -60,6 +60,7 @@
       "pasteFailed": "Could not paste image",
       "readImageFailed": "Could not read image data",
       "reading": "Adding attachments…",
+      "sshLocalFile": "A file from this computer cannot be dropped into an SSH window. Choose a file on the server.",
       "unknownMimeType": "unknown",
       "unsupportedImageType": "Unsupported image type ({{mimeType}}). Use PNG, JPEG, GIF, or WebP."
     },
@@ -664,6 +665,7 @@
   },
   "errors": {
     "attachments": {
+      "notAFile": "Attachment must be a regular file",
       "notText": "Attachment is not a text file or a supported image",
       "pathNotPermitted": "Attachment path is not permitted",
       "tooLarge": "Attachment is too large (max {{limit}} MB)"
@@ -684,6 +686,8 @@
       "unknownError": "unknown error"
     },
     "fileService": {
+      "notAFile": "Only a regular file can be previewed",
+      "previewTooLarge": "File is too large to preview (max {{limit}} MB)",
       "refusedRead": "Refusing to read outside the active workspace",
       "refusedWrite": "Refusing to write outside the active workspace"
     },
@@ -1916,6 +1920,7 @@
   "ssh": {
     "auth": "SSH authentication failed. Check the account and load the key in your SSH agent.",
     "busy": "This account already has a remote window. Open another folder in that window.",
+    "compiler": "This server has no bundled terminal module for its CPU. Install g++, make and python3, then try again.",
     "connect": "Connect via SSH",
     "disconnected": "SSH disconnected. Copy unsaved edits before reopening from the local window.",
     "failed": "Could not start the remote session. Check the helper and the remote shell.",
@@ -1930,6 +1935,7 @@
     "lastProjects": "Reopen the projects from last time",
     "network": "Cannot reach this host. Check the alias, network and OpenSSH installation.",
     "openServer": "Connect to {{host}} and reopen its projects from last time",
+    "pickerUnavailable": "The SSH path picker is not ready yet. Try again.",
     "pin": "Show {{host}} on Home and in the sidebar",
     "runtime": "The server needs Linux, Node.js 22+ and flock. Installation also requires npm and tar.",
     "setup": "Installation failed. Check the compiler, npm access and the existing helper directory.",

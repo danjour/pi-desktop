@@ -1,7 +1,8 @@
-import { readFile, stat } from 'fs/promises'
+import { lstat, readFile } from 'fs/promises'
 import { basename } from 'path'
 import type { AttachmentReadResult } from '../shared/ipc-contracts'
 import { assertAttachmentSize, decodeTextAttachment, imageMimeTypeForFileName } from '../shared/attachment-rules'
+import { t } from '../shared/i18n'
 
 /**
  * Reads a user-selected attachment by absolute path (chosen via the native
@@ -9,7 +10,8 @@ import { assertAttachmentSize, decodeTextAttachment, imageMimeTypeForFileName } 
  * Pi-ready base64 payload; other files must be UTF-8 text to inline.
  */
 export async function readAttachment(filePath: string): Promise<AttachmentReadResult> {
-  const fileStat = await stat(filePath)
+  const fileStat = await lstat(filePath)
+  if (!fileStat.isFile()) throw new Error(t('errors.attachments.notAFile'))
   assertAttachmentSize(fileStat.size)
   const name = basename(filePath)
   const mimeType = imageMimeTypeForFileName(name)

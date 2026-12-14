@@ -6,6 +6,8 @@ import { frameSender, readFrames, remoteEvents, SSH_HEARTBEAT, SSH_HEARTBEAT_INT
 export const SSH_EXIT_RUNTIME = 70
 export const SSH_EXIT_INSTALL_CONFLICT = 71
 export const SSH_EXIT_BUSY = 73
+/** No bundled node-pty for this CPU, and no compiler to build one. */
+export const SSH_EXIT_COMPILER = 74
 export const SSH_BUSY_ERROR = 'busy'
 
 // helper location, relative to the remote $HOME

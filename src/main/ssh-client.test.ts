@@ -14,7 +14,7 @@ import {
   SSH_SILENCE_TIMEOUT_MS, watchSilence,
 } from './ssh-wire'
 import {
-  posixShellCommand, sshArgs, SshClient, SSH_COMMAND, SSH_EXIT_BUSY, SSH_EXIT_RUNTIME, SSH_HELPER_DIR, SSH_HELPER_ENTRY,
+  posixShellCommand, sshArgs, SshClient, SSH_COMMAND, SSH_EXIT_BUSY, SSH_EXIT_COMPILER, SSH_EXIT_RUNTIME, SSH_HELPER_DIR, SSH_HELPER_ENTRY,
 } from './ssh-client'
 
 const posixOnly = process.platform === 'win32'
@@ -48,6 +48,7 @@ test('the setup dialog distinguishes trust, authentication, network and runtime 
   assert.equal(sshProblem('Permission denied (publickey).', 255, false), 'auth')
   assert.equal(sshProblem('Could not resolve hostname', 255, false), 'network')
   assert.equal(sshProblem('', SSH_EXIT_RUNTIME, false), 'runtime')
+  assert.equal(sshProblem('', SSH_EXIT_COMPILER, true), 'compiler')
   assert.equal(sshProblem('Permission denied', 1, true), 'setup')
   // A remote window holds the helper's session lock, so an update must wait for it to close.
   assert.equal(sshProblem('', SSH_EXIT_BUSY, true), 'busy')

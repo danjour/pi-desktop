@@ -1,3 +1,5 @@
+import { formatIpcError } from './ipc-error'
+
 /**
  * Data shape for a file/image preview load or save failure. Keeping the
  * outcome as data (instead of a translated string built inside the effect)
@@ -10,13 +12,13 @@ export type PreviewLoadError<GenericKind extends string> =
   | { kind: GenericKind }
 
 /**
- * Maps a caught value to preview-error data: an `Error` keeps its own
- * message verbatim, anything else falls back to the given generic failure
- * kind (translated by the caller at render time).
+ * Maps a caught value to preview-error data: an `Error` keeps its message
+ * with Electron's remote-method prefix removed, anything else falls back to
+ * the given generic failure kind (translated by the caller at render time).
  */
 export function toPreviewLoadError<GenericKind extends string>(
   err: unknown,
   genericKind: GenericKind
 ): PreviewLoadError<GenericKind> {
-  return err instanceof Error ? { kind: 'message', text: err.message } : { kind: genericKind }
+  return err instanceof Error ? { kind: 'message', text: formatIpcError(err) } : { kind: genericKind }
 }

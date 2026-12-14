@@ -60,6 +60,7 @@
       "pasteFailed": "Görsel yapıştırılamadı",
       "readImageFailed": "Görsel verisi okunamadı",
       "reading": "Ekler ekleniyor…",
+      "sshLocalFile": "Bu bilgisayardaki bir dosya SSH penceresine bırakılamaz. Sunucuda bir dosya seçin.",
       "unknownMimeType": "bilinmiyor",
       "unsupportedImageType": "Desteklenmeyen görsel türü ({{mimeType}}). PNG, JPEG, GIF veya WebP kullanın."
     },
@@ -664,6 +665,7 @@
   },
   "errors": {
     "attachments": {
+      "notAFile": "Ek normal bir dosya olmalı",
       "notText": "Ek bir metin dosyası veya desteklenen bir görsel değil",
       "pathNotPermitted": "Ek yoluna izin verilmiyor",
       "tooLarge": "Ek çok büyük (en fazla {{limit}} MB)"
@@ -684,6 +686,8 @@
       "unknownError": "bilinmeyen hata"
     },
     "fileService": {
+      "notAFile": "Yalnızca normal bir dosya önizlenebilir",
+      "previewTooLarge": "Dosya önizlemek için çok büyük (en fazla {{limit}} MB)",
       "refusedRead": "Etkin çalışma alanı dışından okuma reddedildi",
       "refusedWrite": "Etkin çalışma alanı dışına yazma reddedildi"
     },
@@ -1916,6 +1920,7 @@
   "ssh": {
     "auth": "SSH kimlik doğrulaması başarısız. Hesabı kontrol edin ve anahtarı SSH aracısına yükleyin.",
     "busy": "Bu hesap için bir pencere zaten açık. Diğer klasörü o pencerede açın.",
+    "compiler": "Bu sunucuda işlemcisi için hazır bir terminal modülü yok. g++, make ve python3 kurup yeniden deneyin.",
     "connect": "SSH ile bağlan",
     "disconnected": "SSH bağlantısı kesildi. Yerel pencereden yeniden bağlanmadan önce kaydedilmemiş değişiklikleri kopyalayın.",
     "failed": "Uzak oturum başlatılamadı. Yardımcı programı ve uzak kabuğu kontrol edin.",
@@ -1930,6 +1935,7 @@
     "lastProjects": "Son oturumdaki projeleri yeniden aç",
     "network": "Sunucuya ulaşılamıyor. Takma adı, ağı ve OpenSSH kurulumunu kontrol edin.",
     "openServer": "{{host}} sunucusuna bağlan ve son projelerini yeniden aç",
+    "pickerUnavailable": "SSH yol seçici henüz hazır değil. Yeniden deneyin.",
     "pin": "{{host}} sunucusunu ana ekranda ve kenar çubuğunda göster",
     "runtime": "Sunucuda Linux, Node.js 22+ ve flock gerekir. Kurulum için npm ve tar da gerekir.",
     "setup": "Kurulum başarısız. Derleyiciyi, npm erişimini ve yardımcı program dizinini kontrol edin.",

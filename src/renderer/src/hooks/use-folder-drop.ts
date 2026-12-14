@@ -80,9 +80,14 @@ export function useFolderDrop(): {
       clearDrag()
       if (claimed || !e.dataTransfer || openInFlight.current) return
 
-      const candidates = droppedFolderCandidates(e.dataTransfer, (file) =>
-        window.piDesktop.system.getPathForFile(file)
-      )
+      const candidates = droppedFolderCandidates(e.dataTransfer, (file) => {
+        try {
+          return window.piDesktop.system.getPathForFile(file)
+        } catch {
+          // An SSH window has no local path for a dropped file.
+          return ''
+        }
+      })
       if (candidates.length === 0) return
 
       openInFlight.current = true

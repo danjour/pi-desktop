@@ -11,11 +11,14 @@ import { setPiExecutableOverride } from '../pi-rpc-manager'
 import { setRoleDefaults } from '../agent-roles'
 import { applyLanguageSetting } from '../i18n'
 import { isHeartbeat, readFrames, SSH_SILENCE_TIMEOUT_MS, watchSilence } from '../ssh-wire'
+import { SSH_HELPER_ENV } from '../ssh-attachment'
 import { app, invoke, peer, sendToClient, setFocused, stopOnClientBacklog } from './host'
 import { createSshDispatcher } from './dispatch'
 
 // stdout belongs exclusively to the protocol, including during agent startup.
 globalThis.console = new Console(process.stderr)
+// A typed attachment path may be approved only in this process, never in the desktop app.
+process.env[SSH_HELPER_ENV] = '1'
 process.umask(0o077)
 configureGuiDataDir(process.env.PI_DESKTOP_USER_DATA_DIR || join(homedir(), '.config', 'pi-desktop-ssh'))
 const manager = new WorkspaceManager()

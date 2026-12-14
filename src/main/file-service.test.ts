@@ -7,6 +7,7 @@ import {
   buildNewFileDiff,
   describeGitError,
   FileService,
+  MAX_PREVIEW_FILE_BYTES,
   isBenignGitError,
   isIgnoredDirName,
   isIgnoredHomeRootDirName,
@@ -32,6 +33,15 @@ test('isPathInsideWorkspace rejects traversal and outside-absolute paths', () =>
   assert.equal(isPathInsideWorkspace('/work', 'src/../../secret'), false)
   assert.equal(isPathInsideWorkspace('/work', '/etc/passwd'), false)
   assert.equal(isPathInsideWorkspace('/work', '/work'), false) // the root itself
+})
+
+test('readFileContent refuses a file over the preview limit', async () => {
+  const dir = makeTempDir('pi-fs-big-')
+  await writeFile(join(dir, 'big.txt'), Buffer.alloc(MAX_PREVIEW_FILE_BYTES + 1, 'a'))
+  const service = new FileService(dir)
+  await assert.rejects(() => service.readFileContent('big.txt'), /too large to preview/i)
+  await writeFile(join(dir, 'ok.txt'), 'small')
+  assert.equal(await service.readFileContent('ok.txt'), 'small')
 })
 
 test('readFileContent reads inside the workspace but refuses traversal', async () => {
